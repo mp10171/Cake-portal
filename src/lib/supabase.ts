@@ -1,0 +1,32 @@
+import { createClient } from "@supabase/supabase-js";
+import { MEDIA_BUCKET, SUPABASE_ANON_KEY, SUPABASE_URL } from "../config";
+
+export const supabase = createClient(SUPABASE_URL || "http://localhost:54321", SUPABASE_ANON_KEY || "missing-key", {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+});
+
+export function errMsg(e: unknown): string {
+  if (!e) return "Something went wrong";
+  if (typeof e === "string") return e;
+  const m = (e as { message?: string }).message;
+  return m || "Something went wrong";
+}
+
+export async function uploadMedia(path: string, blob: Blob): Promise<string> {
+  const { error } = await supabase.storage.from(MEDIA_BUCKET).upload(path, blob, {
+    contentType: "image/jpeg",
+    cacheControl: "31536000",
+    upsert: false,
+  });
+  if (error) throw error;
+  return path;
+}
+
+export async function removeMedia(paths: (string | null | undefined)[]): Promise<void> {
+  const list = paths.filter(Boolean) as string[];
+  if (list.length) await supabase.storage.from(MEDIA_BUCKET).remove(list);
+}
+
+export function uid(): string {
+  return crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Cake Menu Admin",
+  "short_name": "Cake Admin",
+  "start_url": "/admin",
+  "display": "standalone",
+  "background_color": "#fffaf7",
+  "theme_color": "#b4235a",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -1,0 +1,192 @@
+-- RLS / RPC smoke test. Runs in a transaction and rolls back — safe on any database.
+--   psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls.test.sql
+-- Prints "ALL RLS TESTS PASSED" on success, raises on the first failure.
+begin;
+
+-- Fixtures (as table owner)
+insert into auth.users (id, email, phone) values
+  ('00000000-0000-0000-0000-0000000000a1', 'owner-a@test.local', null),
+  ('00000000-0000-0000-0000-0000000000b1', null, '919000000002'),
+  ('00000000-0000-0000-0000-0000000000c1', 'boss@test.local', null);
+insert into public.super_admins (user_id) values ('00000000-0000-0000-0000-0000000000c1');
+
+insert into public.stores (id, slug, name, owner_email, status, paid_until)
+values ('10000000-0000-0000-0000-00000000000a', 'test-a', 'Store A', 'Owner-A@test.local', 'active', now() + interval '30 days');
+insert into public.stores (id, slug, name, owner_phone, status, paid_until)
+values ('10000000-0000-0000-0000-00000000000b', 'test-b', 'Store B', '9000000002', 'trial', now() - interval '3 days');
+insert into public.stores (id, slug, name, owner_email, status, paid_until)
+values ('10000000-0000-0000-0000-00000000000e', 'test-expired', 'Store E', 'e@test.local', 'active', now() - interval '8 days');
+
+do $$
+declare n int; j jsonb;
+begin
+  -- template seeding
+  select count(*) into n from public.categories where store_id = '10000000-0000-0000-0000-00000000000a';
+  assert n = 5, 'template should create 5 categories, got ' || n;
+  select count(*) into n from public.cakes where store_id = '10000000-0000-0000-0000-00000000000a';
+  assert n = 7, 'template should create 7 sample cakes, got ' || n;
+  -- normalisation
+  assert (select owner_phone from public.stores where slug = 'test-b') = '919000000002', 'phone normalised';
+  assert (select owner_email from public.stores where slug = 'test-a') = 'owner-a@test.local', 'email lowercased';
+  -- effective status
+  assert (select public.effective_status(s) from public.stores s where slug = 'test-b') = 'expired', 'B expired';
+  assert (select public.effective_status(s) from public.stores s where slug = 'test-a') = 'active', 'A active';
+end $$;
+
+-- ---------- anon ----------
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+do $$
+declare n int; j jsonb;
+begin
+  j := public.get_public_menu('test-a');
+  assert (j ->> 'available')::boolean, 'A menu available';
+  assert jsonb_array_length(j -> 'cakes') = 7, 'A menu has 7 cakes';
+  assert j -> 'store' -> 'owner_email' is null, 'menu must not leak owner email';
+
+  j := public.get_public_menu('test-b');            -- 3 days past paid_until: grace period
+  assert (j ->> 'available')::boolean, 'B still visible during 7-day grace';
+
+  j := public.get_public_menu('test-expired');      -- 8 days past: unavailable
+  assert not (j ->> 'available')::boolean, 'E unavailable after grace';
+  assert j -> 'cakes' is null, 'unavailable menu returns no cakes';
+
+  assert public.get_public_menu('nope') is null, 'unknown slug -> null';
+
+  select count(*) into n from public.cakes where store_id = '10000000-0000-0000-0000-00000000000e';
+  assert n = 0, 'anon cannot read cakes of expired store';
+  select count(*) into n from public.cakes where store_id = '10000000-0000-0000-0000-00000000000a';
+  assert n = 7, 'anon can read visible cakes of active store';
+
+  perform public.log_event('10000000-0000-0000-0000-00000000000a', 'menu_view');
+  perform public.log_inquiry('10000000-0000-0000-0000-00000000000a', 'cake',
+    (select id from public.cakes where store_id = '10000000-0000-0000-0000-00000000000a' limit 1), 1.5, 900, current_date + 1);
+  perform public.log_event('10000000-0000-0000-0000-00000000000e', 'menu_view');  -- ignored (expired)
+
+  begin
+    insert into public.inquiries (store_id, kind) values ('10000000-0000-0000-0000-00000000000a', 'cake');
+    assert false, 'anon direct insert into inquiries must fail';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    perform owner_email from public.stores limit 1;
+    assert false, 'anon must not read owner_email';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    update public.cakes set price_per_kg = 1;
+    assert false, 'anon update must fail';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- ---------- owner A (email login) ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","email":"owner-a@test.local"}';
+do $$
+declare n int; j jsonb; v_cake uuid;
+begin
+  select count(*) into n from public.claim_store();
+  assert n = 1, 'owner A claims exactly 1 store, got ' || n;
+
+  select count(*) into n from public.stores;
+  assert n = 1, 'owner A sees only own store, got ' || n;
+  select count(*) into n from public.cakes;
+  assert n = 7, 'owner A sees only own cakes, got ' || n;
+
+  update public.stores set tagline = 'Hello' where slug = 'test-a';
+  update public.cakes set price_per_kg = 640 where store_id = '10000000-0000-0000-0000-00000000000a' and name = 'Chocolate Truffle';
+
+  update public.stores set name = 'Hacked' where slug = 'test-b';
+  get diagnostics n = row_count;
+  assert n = 0, 'owner A cannot update store B';
+
+  begin
+    update public.stores set paid_until = now() + interval '10 years' where slug = 'test-a';
+    assert false, 'owner cannot extend own subscription';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    insert into public.cakes (store_id, name, price_per_kg) values ('10000000-0000-0000-0000-00000000000b', 'x', 1);
+    assert false, 'owner A cannot insert cake into store B';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    insert into public.stores (slug, name, owner_email) values ('sneaky', 'x', 'x@x');
+    assert false, 'owner cannot create stores';
+  exception when insufficient_privilege then null; end;
+
+  -- photo limit: basic plan = 3
+  select id into v_cake from public.cakes where name = 'Chocolate Truffle';
+  insert into public.cake_photos (store_id, cake_id, path) values
+    ('10000000-0000-0000-0000-00000000000a', v_cake, '10000000-0000-0000-0000-00000000000a/p1.jpg'),
+    ('10000000-0000-0000-0000-00000000000a', v_cake, '10000000-0000-0000-0000-00000000000a/p2.jpg'),
+    ('10000000-0000-0000-0000-00000000000a', v_cake, '10000000-0000-0000-0000-00000000000a/p3.jpg');
+  begin
+    insert into public.cake_photos (store_id, cake_id, path) values
+      ('10000000-0000-0000-0000-00000000000a', v_cake, '10000000-0000-0000-0000-00000000000a/p4.jpg');
+    assert false, '4th photo on basic must fail';
+  exception when raise_exception then null; end;
+
+  -- storage paths are scoped to store folder
+  insert into storage.objects (bucket_id, name) values ('store-media', '10000000-0000-0000-0000-00000000000a/logo.jpg');
+  begin
+    insert into storage.objects (bucket_id, name) values ('store-media', '10000000-0000-0000-0000-00000000000b/logo.jpg');
+    assert false, 'owner A cannot upload into store B folder';
+  exception when insufficient_privilege then null; end;
+
+  j := public.store_stats('10000000-0000-0000-0000-00000000000a', 30);
+  assert (j ->> 'days')::int = 7, 'basic plan stats capped at 7 days';
+  assert jsonb_array_length(j -> 'series') = 7, 'series has 7 days';
+  assert (select sum((x ->> 'inquiries')::int) from jsonb_array_elements(j -> 'series') x) = 1, 'one inquiry logged';
+
+  begin
+    j := public.store_stats('10000000-0000-0000-0000-00000000000b', 7);
+    assert false, 'owner A cannot read store B stats';
+  exception when insufficient_privilege then null; end;
+
+  begin
+    perform * from public.superadmin_overview();
+    assert false, 'owner is not super admin';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- ---------- owner B (phone login, +91 in JWT) ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","role":"authenticated","phone":"919000000002"}';
+do $$
+declare n int;
+begin
+  select count(*) into n from public.claim_store();
+  assert n = 1, 'phone owner claims store B';
+  select count(*) into n from public.cakes where store_id = '10000000-0000-0000-0000-00000000000a';
+  assert n = 0, 'owner B cannot see store A cakes';
+end $$;
+reset role;
+
+-- ---------- super admin ----------
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000c1","role":"authenticated","email":"boss@test.local"}';
+do $$
+declare n int; s public.stores;
+begin
+  select count(*) into n from public.superadmin_overview() where slug like 'test-%';
+  assert n = 3, 'super admin sees all test stores';
+
+  s := public.superadmin_extend('10000000-0000-0000-0000-00000000000e', 30, 'pro_monthly');
+  assert public.effective_status(s) = 'active', 'extended store becomes active';
+  assert s.plan = 'pro_monthly', 'plan changed';
+
+  s := public.superadmin_set_suspended('10000000-0000-0000-0000-00000000000a', true);
+  assert public.effective_status(s) = 'suspended', 'suspended';
+  assert not (public.get_public_menu('test-a') ->> 'available')::boolean, 'suspended menu unavailable';
+
+  insert into public.stores (slug, name, owner_email) values ('test-new', 'New', 'new@test.local');
+  select count(*) into n from public.categories c join public.stores st on st.id = c.store_id where st.slug = 'test-new';
+  assert n = 5, 'super admin created store gets template';
+end $$;
+reset role;
+
+select 'ALL RLS TESTS PASSED' as result;
+rollback;

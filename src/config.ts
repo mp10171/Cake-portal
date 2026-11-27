@@ -1,0 +1,27 @@
+const env = import.meta.env;
+
+export const PORTAL_NAME: string = env.VITE_PORTAL_NAME || "Cake Portal";
+export const SITE_URL: string = (env.VITE_SITE_URL || (typeof location !== "undefined" ? location.origin : "")).replace(/\/$/, "");
+export const SUPABASE_URL: string = (env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
+export const SUPABASE_ANON_KEY: string = env.VITE_SUPABASE_ANON_KEY || "";
+export const RAZORPAY_KEY_ID: string = env.VITE_RAZORPAY_KEY_ID || "";
+export const SUPPORT_WHATSAPP: string = env.VITE_SUPPORT_WHATSAPP || "";
+export const MEDIA_BUCKET = "store-media";
+
+export const GRACE_DAYS = 7;
+
+export const PLANS = {
+  basic_monthly: { label: "Basic", price: "₹499", per: "month", photos: 3, features: ["Unlimited cakes", "3 photos per cake", "QR code & standee", "7-day stats"] },
+  basic_yearly: { label: "Basic yearly", price: "₹4,999", per: "year", photos: 3, features: ["Everything in Basic", "2 months free"] },
+  pro_monthly: { label: "Pro", price: "₹999", per: "month", photos: 5, features: ["5 photos per cake", "Analytics up to 90 days", "Festival offer banner", "Top inquired cakes"] },
+} as const;
+export type PlanCode = keyof typeof PLANS;
+
+export function mediaUrl(path?: string | null): string | undefined {
+  if (!path) return undefined;
+  return `${SUPABASE_URL}/storage/v1/object/public/${MEDIA_BUCKET}/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+export function storeUrl(slug: string): string {
+  return `${SITE_URL}/s/${slug}`;
+}
