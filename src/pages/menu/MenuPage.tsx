@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CakeSlice, Clock, MapPin, Phone, Search, SearchX, Sparkles, Star, WifiOff, Info } from "lucide-react";
+import { CakeSlice, Clock, MapPin, Phone, Search, SearchX, Sparkles, WifiOff, Info } from "lucide-react";
 import { fetchMenu, logView, readCachedMenu, writeCachedMenu } from "../../lib/publicApi";
 import type { PublicCake, PublicMenu, PublicStore } from "../../lib/types";
 import { mediaUrl, PORTAL_NAME } from "../../config";
@@ -7,6 +7,7 @@ import { formatINR, formatKg } from "../../lib/format";
 import NotFound from "../../components/NotFound";
 import EmptyState from "../../components/EmptyState";
 import { VegMark } from "../../components/EggTag";
+import CakeBadge from "../../components/CakeBadge";
 import CakeSheet from "./CakeSheet";
 import SpecialOrder from "./SpecialOrder";
 
@@ -144,10 +145,12 @@ function Menu({ menu }: { menu: Extract<PublicMenu, { available: true }> }) {
     return categories.filter((c) => used.has(c.id));
   }, [categories, cakes]);
 
+  const hasBest = useMemo(() => cakes.some((c) => c.badge === "bestseller"), [cakes]);
+
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const out = cakes.filter((c) =>
-      (cat === "all" || c.category_id === cat) &&
+      (cat === "all" || (cat === "best" ? c.badge === "bestseller" : c.category_id === cat)) &&
       (egg === "all" || (egg === "eggless" ? c.is_eggless : !c.is_eggless)) &&
       (!needle || c.name.toLowerCase().includes(needle) || (c.flavour ?? "").toLowerCase().includes(needle) || (c.description ?? "").toLowerCase().includes(needle)),
     );
@@ -166,6 +169,7 @@ function Menu({ menu }: { menu: Extract<PublicMenu, { available: true }> }) {
       <nav className="sticky-bar" aria-label="Cake categories" style={{ marginTop: 16 }}>
         <div className="chips">
           <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>All cakes</button>
+          {hasBest && <button className="chip" aria-pressed={cat === "best"} onClick={() => setCat("best")}>⭐ Best sellers</button>}
           {usedCats.map((c) => (
             <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>
           ))}
@@ -231,7 +235,7 @@ function CakeCard({ cake, onOpen, eager }: { cake: PublicCake; onOpen: () => voi
           <div className="ph-fallback"><CakeSlice size={44} /></div>
         )}
         <div className="badges">
-          {cake.is_featured ? <span className="tag butter"><Star size={12} fill="currentColor" />Featured</span> : <span />}
+          {cake.badge || cake.is_featured ? <CakeBadge badge={cake.badge} featured={cake.is_featured} /> : <span />}
           <VegMark eggless={cake.is_eggless} />
         </div>
         <span className="price-chip">{formatINR(cake.price_per_kg)}<small>/kg</small></span>

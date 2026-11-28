@@ -7,6 +7,8 @@ import { makeCakeImages } from "../../lib/image";
 import { formatINR, formatKg } from "../../lib/format";
 import { mediaUrl, PLANS } from "../../config";
 import EggTag from "../../components/EggTag";
+import CakeBadge from "../../components/CakeBadge";
+import { BADGES, FLAVOURS, type Badge } from "../../lib/flavours";
 import Sheet from "../../components/Sheet";
 import EmptyState from "../../components/EmptyState";
 import { useFeedback } from "../../components/Feedback";
@@ -73,7 +75,8 @@ export default function CakesTab({ store, go }: StoreProps) {
                     <span className="small muted">{formatINR(c.price_per_kg)}/kg · min {formatKg(c.min_weight_kg)} kg · {catName(c.category_id)}</span>
                     <span className="row wrap" style={{ gap: 4 }}>
                       <EggTag eggless={c.is_eggless} />
-                      {c.is_featured && <span className="tag butter"><Star size={12} fill="currentColor" />Featured</span>}
+                      <CakeBadge badge={c.badge} />
+                      {c.is_featured && <span className="tag neutral"><Star size={12} />Featured</span>}
                       {c.is_sample && <span className="tag neutral">Sample</span>}
                       {!c.is_visible && <span className="tag egg">Hidden</span>}
                     </span>
@@ -94,6 +97,7 @@ export default function CakesTab({ store, go }: StoreProps) {
           photoLimit={PLANS[store.plan].photos}
           cake={editing === "new" ? null : editing}
           categories={cats}
+          usedFlavours={[...new Set((cakes ?? []).map((c) => c.flavour).filter((x): x is string => !!x))]}
           onClose={() => setEditing(null)}
           onSaved={(msg) => { setEditing(null); toast(msg); void load(); }}
         />
@@ -105,8 +109,8 @@ export default function CakesTab({ store, go }: StoreProps) {
 type PhotoItem = { kind: "existing"; photo: CakePhoto; preview: string } | { kind: "new"; key: string; file: File; preview: string };
 const WEIGHTS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
-function CakeForm({ storeId, photoLimit, cake, categories, onClose, onSaved }: {
-  storeId: string; photoLimit: number; cake: Cake | null; categories: Category[];
+function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, onClose, onSaved }: {
+  storeId: string; photoLimit: number; cake: Cake | null; categories: Category[]; usedFlavours: string[];
   onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const { confirm, toast } = useFeedback();
@@ -120,7 +124,11 @@ function CakeForm({ storeId, photoLimit, cake, categories, onClose, onSaved }: {
     is_eggless: cake?.is_eggless ?? true,
     is_featured: cake?.is_featured ?? false,
     is_visible: cake?.is_visible ?? true,
+    badge: (cake?.badge ?? "") as Badge | "",
   });
+  // Flavour dropdown: standard list + this shop's own flavours; "Other…" switches to free text
+  const flavourOptions = [...new Set([...FLAVOURS, ...usedFlavours])].sort((a, b) => a.localeCompare(b));
+  const [customFlavour, setCustomFlavour] = useState(() => !!cake?.flavour && !flavourOptions.includes(cake.flavour));
   const [photos, setPhotos] = useState<PhotoItem[]>(() =>
     (cake?.cake_photos ?? []).map((p) => ({ kind: "existing", photo: p, preview: mediaUrl(p.thumb_path ?? p.path)! })),
   );
@@ -172,7 +180,7 @@ function CakeForm({ storeId, photoLimit, cake, categories, onClose, onSaved }: {
       store_id: storeId, name: f.name.trim(), category_id: f.category_id || null,
       flavour: f.flavour.trim() || null, description: f.description.trim() || null,
       price_per_kg: price, min_weight_kg: min, is_eggless: f.is_eggless,
-      is_featured: f.is_featured, is_visible: f.is_visible, is_sample: false,
+      is_featured: f.is_featured, is_visible: f.is_visible, is_sample: false, badge: f.badge || null,
     };
 
     try {
@@ -292,12 +300,33 @@ function CakeForm({ storeId, photoLimit, cake, categories, onClose, onSaved }: {
             </select>
           </label>
           <label className="field"><span>Flavour</span>
-            <input className="input" maxLength={60} value={f.flavour} onChange={(e) => set("flavour", e.target.value)} placeholder="e.g. Pineapple" />
+            {customFlavour ? (
+              <div className="row">
+                <input className="input" maxLength={60} autoFocus value={f.flavour} onChange={(e) => set("flavour", e.target.value)} placeholder="Type flavour, e.g. Anjeer" />
+                <button type="button" className="btn sm ghost" onClick={() => { setCustomFlavour(false); set("flavour", ""); }}>List</button>
+              </div>
+            ) : (
+              <select className="input" value={f.flavour} onChange={(e) => {
+                if (e.target.value === "__other") { setCustomFlavour(true); set("flavour", ""); } else set("flavour", e.target.value);
+              }}>
+                <option value="">— Choose flavour —</option>
+                {flavourOptions.map((x) => <option key={x} value={x}>{x}</option>)}
+                <option value="__other">Other… (type your own)</option>
+              </select>
+            )}
           </label>
         </div>
         <label className="field"><span>Description / requirements</span>
           <textarea className="input" maxLength={1000} value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="Layers, cream, shape, notice needed…" />
         </label>
+        <div className="field">
+          <span className="label">Badge on menu</span>
+          <div className="seg" role="group" aria-label="Badge on menu">
+            <button type="button" aria-pressed={f.badge === ""} onClick={() => set("badge", "")}>None</button>
+            <button type="button" aria-pressed={f.badge === "bestseller"} onClick={() => set("badge", "bestseller")}>{BADGES.bestseller.emoji} {BADGES.bestseller.label}</button>
+            <button type="button" aria-pressed={f.badge === "recommended"} onClick={() => set("badge", "recommended")}>{BADGES.recommended.emoji} {BADGES.recommended.label}</button>
+          </div>
+        </div>
         <div className="seg" role="group" aria-label="Egg or eggless">
           <button type="button" aria-pressed={f.is_eggless} onClick={() => set("is_eggless", true)}>Eggless</button>
           <button type="button" aria-pressed={!f.is_eggless} onClick={() => set("is_eggless", false)}>With egg</button>

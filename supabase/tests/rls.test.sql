@@ -100,7 +100,11 @@ begin
   assert n = 7, 'owner A sees only own cakes, got ' || n;
 
   update public.stores set tagline = 'Hello' where slug = 'test-a';
-  update public.cakes set price_per_kg = 640 where store_id = '10000000-0000-0000-0000-00000000000a' and name = 'Chocolate Truffle';
+  update public.cakes set price_per_kg = 640, badge = 'bestseller' where store_id = '10000000-0000-0000-0000-00000000000a' and name = 'Chocolate Truffle';
+  begin
+    update public.cakes set badge = 'cheapest' where store_id = '10000000-0000-0000-0000-00000000000a';
+    assert false, 'invalid badge must be rejected';
+  exception when check_violation then null; end;
 
   update public.stores set name = 'Hacked' where slug = 'test-b';
   get diagnostics n = row_count;
@@ -154,6 +158,14 @@ begin
     perform * from public.superadmin_overview();
     assert false, 'owner is not super admin';
   exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- badge appears on the public menu
+set local role anon;
+do $$
+begin
+  assert (select count(*) from jsonb_array_elements(public.get_public_menu('test-a') -> 'cakes') c where c ->> 'badge' = 'bestseller') = 1, 'bestseller badge on menu';
 end $$;
 reset role;
 

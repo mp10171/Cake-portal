@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CakeSlice, MessageCircle, Minus, Phone, Plus } from "lucide-react";
 import Sheet from "../../components/Sheet";
 import EggTag from "../../components/EggTag";
+import CakeBadge from "../../components/CakeBadge";
 import { mediaUrl } from "../../config";
 import { clampWeight, estimateTotal, formatINR, formatKg, todayISO } from "../../lib/format";
 import { logInquiry, logView } from "../../lib/publicApi";
@@ -59,6 +60,7 @@ export default function CakeSheet({ store, cake, onClose }: { store: PublicStore
         <div className="stack tight">
           <h2 className="h2">{cake.name}</h2>
           <div className="row wrap">
+            <CakeBadge badge={cake.badge} />
             {cake.flavour && <span className="tag neutral">{cake.flavour}</span>}
             <EggTag eggless={cake.is_eggless} />
             <span className="tag neutral">Min {formatKg(min)} kg</span>

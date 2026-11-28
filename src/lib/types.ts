@@ -1,4 +1,5 @@
 import type { PlanCode } from "../config";
+import type { Badge } from "./flavours";
 
 export interface PublicPhoto { path: string; thumb: string | null }
 
@@ -12,6 +13,7 @@ export interface PublicCake {
   min_weight_kg: number;
   is_eggless: boolean;
   is_featured: boolean;
+  badge?: Badge | null;
   photos: PublicPhoto[];
 }
 
@@ -70,6 +72,7 @@ export interface Cake {
   is_featured: boolean;
   is_visible: boolean;
   is_sample: boolean;
+  badge: Badge | null;
   sort_order: number;
   cake_photos?: CakePhoto[];
 }

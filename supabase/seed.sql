@@ -55,3 +55,9 @@ insert into public.inquiries (store_id, cake_id, cake_name, kind, weight_kg, est
 select s.id, k.id, k.name, 'cake', k.min_weight_kg, k.min_weight_kg * k.price_per_kg, now() - (random() * interval '7 days')
 from public.stores s join public.cakes k on k.store_id = s.id, generate_series(1, 3)
 where s.slug = 'demo-cake-shop' and random() < 0.5;
+
+-- Demo badges
+update public.cakes k set badge = 'bestseller'
+from public.stores s where s.id = k.store_id and s.slug = 'demo-cake-shop' and k.name in ('Chocolate Truffle', 'Butterscotch Crunch');
+update public.cakes k set badge = 'recommended'
+from public.stores s where s.id = k.store_id and s.slug = 'demo-cake-shop' and k.name in ('Rasmalai Fusion Cake', 'Kesar Pista Cake (કેસર પિસ્તા)');
