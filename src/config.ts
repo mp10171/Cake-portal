@@ -1,7 +1,16 @@
 const env = import.meta.env;
 
 export const PORTAL_NAME: string = env.VITE_PORTAL_NAME || "Cake Portal";
-export const SITE_URL: string = (env.VITE_SITE_URL || (typeof location !== "undefined" ? location.origin : "")).replace(/\/$/, "");
+const configuredSite = (env.VITE_SITE_URL || "").trim();
+/**
+ * Public site URL used for menu links and QR codes.
+ * In `npm run dev`, or when VITE_SITE_URL is missing/still the example placeholder, use the current address.
+ */
+export const SITE_URL: string = (
+  !env.DEV && configuredSite && !/example\.(in|com)/i.test(configuredSite)
+    ? configuredSite
+    : typeof location !== "undefined" ? location.origin : configuredSite
+).replace(/\/$/, "");
 export const SUPABASE_URL: string = (env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 export const SUPABASE_ANON_KEY: string = env.VITE_SUPABASE_ANON_KEY || "";
 export const RAZORPAY_KEY_ID: string = env.VITE_RAZORPAY_KEY_ID || "";

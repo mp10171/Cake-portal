@@ -1,6 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
+let sheetSeq = 0;
+
 /** Accessible bottom sheet (centered modal on desktop). Android back button and Esc close it. */
 export default function Sheet({ onClose, label, children, footer }: { onClose: () => void; label: string; children: ReactNode; footer?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -11,9 +13,16 @@ export default function Sheet({ onClose, label, children, footer }: { onClose: (
     const prevFocus = document.activeElement as HTMLElement | null;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    history.pushState({ ...(history.state ?? {}), sheet: true }, "");
+    // Each sheet gets its own history entry so the Android back button closes it.
+    // Ids (not a boolean) make this safe with React StrictMode's double mount and nested sheets.
+    const id = ++sheetSeq;
+    history.pushState({ ...(history.state ?? {}), sheetId: id }, "");
     let closedByPop = false;
-    const onPop = () => { closedByPop = true; closeRef.current(); };
+    const onPop = () => {
+      if (history.state?.sheetId === id) return; // still on our entry
+      closedByPop = true;
+      closeRef.current();
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.querySelector('[role="alertdialog"]')) closeRef.current();
       if (e.key === "Tab" && ref.current) {
@@ -31,7 +40,8 @@ export default function Sheet({ onClose, label, children, footer }: { onClose: (
       window.removeEventListener("popstate", onPop);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
-      if (!closedByPop && history.state?.sheet) history.back();
+      // Remove our history entry only if nothing newer replaced it (e.g. StrictMode remount).
+      if (!closedByPop) setTimeout(() => { if (history.state?.sheetId === id) history.back(); }, 0);
       prevFocus?.focus?.({ preventScroll: true });
     };
   }, []);
