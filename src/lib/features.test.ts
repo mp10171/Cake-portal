@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basketInquiryText, cakeInquiryText } from "./whatsapp";
+import { albumInquiryText, basketInquiryText, cakeInquiryText } from "./whatsapp";
 import { basketTotal, type BasketItem } from "./basket";
 
 describe("WhatsApp with photos", () => {
@@ -25,5 +25,36 @@ describe("WhatsApp with photos", () => {
     expect(t).toContain("*Approx total: ₹1,600*");
     expect(t).toContain("Delivery: B-12, Shivalik Row");
     expect(t).toContain("Needed on: Tue, 1 Dec 2026, 6 PM");
+  });
+});
+
+describe("album mode (no prices)", () => {
+  const store = { name: "Sweet Corner", branch: "Satellite" };
+  it("single photo inquiry has design, weight with minimum, photo link and no price", () => {
+    const t = albumInquiryText(store, { title: "Birthday · B-12", minKg: 1, isEggless: true },
+      { kg: 1.5, message: "Happy Birthday", neededOn: "2026-12-01", name: "Amit", cakeLink: "https://x.dev/s/sweet/c/1" });
+    expect(t).toBe([
+      "*Cake inquiry – Sweet Corner (Satellite)*",
+      "Design: Birthday · B-12",
+      "Weight: 1.5 kg (minimum 1 kg)",
+      "Type: Eggless",
+      "Message on cake: Happy Birthday",
+      "Needed on: Tue, 1 Dec 2026",
+      "Name: Amit",
+      "Cake photo: https://x.dev/s/sweet/c/1",
+    ].join("\n"));
+    expect(t).not.toContain("₹");
+  });
+  it("basket in album mode lists designs without prices or total", () => {
+    const items = [
+      { key: "a", cakeId: "1", name: "Birthday B-1", title: "Birthday · B-1", minKg: 1, flavour: null, isEggless: true, pricePerKg: 0, kg: 2, message: "" },
+      { key: "b", cakeId: "2", name: "Wedding W-3", title: "Wedding · W-3", minKg: 3, flavour: null, isEggless: true, pricePerKg: 0, kg: 3, message: "Riya weds Amit" },
+    ];
+    const t = basketInquiryText(store, items, { mode: "pickup" }, (id) => `https://x.dev/c/${id}`, { prices: false });
+    expect(t).toContain("*1) Birthday · B-1* (Eggless)");
+    expect(t).toContain("   2 kg (min 1 kg)");
+    expect(t).toContain("Message on cake: Riya weds Amit");
+    expect(t).not.toContain("₹");
+    expect(t).not.toContain("Approx total");
   });
 });

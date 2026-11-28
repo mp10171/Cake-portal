@@ -240,6 +240,34 @@ begin
 end $$;
 reset role;
 
+-- album mode: flag + design codes on the public menu
+update public.stores set menu_mode = 'album' where slug = 'test-b';
+update public.cakes set code = 'B-1' where store_id = '10000000-0000-0000-0000-00000000000b' and name = 'Chocolate Truffle';
+update public.cakes set code = 'B-1' where store_id = '10000000-0000-0000-0000-00000000000a' and name = 'Chocolate Truffle';
+do $$
+begin
+  assert (public.get_public_menu('test-b') -> 'store' ->> 'menu_mode') = 'album', 'album mode on menu';
+  assert exists (select 1 from jsonb_array_elements(public.get_public_menu('test-b') -> 'cakes') c where c ->> 'code' = 'B-1'), 'design code on menu';
+  begin
+    update public.stores set menu_mode = 'grid' where slug = 'test-b';
+    assert false, 'invalid menu_mode rejected';
+  exception when check_violation then null; end;
+end $$;
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","email":"owner-a@test.local"}';
+do $$
+declare v_code text;
+begin
+  v_code := public.next_design_code('10000000-0000-0000-0000-00000000000a',
+    (select id from public.categories where store_id = '10000000-0000-0000-0000-00000000000a' and name = 'Birthday'));
+  assert v_code = 'B-2', 'next code after B-1 is B-2, got ' || v_code;
+  begin
+    perform public.next_design_code('10000000-0000-0000-0000-00000000000b', null);
+    assert false, 'owner A cannot get codes for store B';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
 -- one-time plan payment: applied exactly once, owners/anon cannot call it
 insert into public.payments (store_id, razorpay_payment_id, razorpay_order_id, amount_paise, status, plan)
 values ('10000000-0000-0000-0000-00000000000b', 'pay_TEST1', 'order_TEST1', 49900, 'captured', 'basic_monthly');

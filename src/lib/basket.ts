@@ -8,6 +8,9 @@ export interface BasketItem {
   pricePerKg: number;
   kg: number;
   message: string;
+  /** Album mode: "Birthday · B-12" shown instead of a cake name; prices are not used */
+  title?: string;
+  minKg?: number;
 }
 
 const KEY = (slug: string) => `basket:${slug}`;

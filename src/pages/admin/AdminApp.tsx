@@ -11,6 +11,7 @@ import { GRACE_DAYS, PORTAL_NAME, storeUrl } from "../../config";
 import { formatShortDate } from "../../lib/format";
 import DashboardTab from "./DashboardTab";
 import CakesTab from "./CakesTab";
+import AlbumTab from "./AlbumTab";
 import CategoriesTab from "./CategoriesTab";
 import ShopTab from "./ShopTab";
 import QrTab from "./QrTab";
@@ -110,7 +111,7 @@ function AdminShell({ identity }: { identity: string }) {
         </div>
         <nav style={{ display: "grid", gap: 4, marginTop: 8 }}>
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} className="side-link" aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}><Icon size={20} />{label}</button>
+            <button key={id} className="side-link" aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}><Icon size={20} />{id === "cakes" && store.menu_mode === "album" ? "Cake album" : label}</button>
           ))}
         </nav>
         <span className="spacer" />
@@ -131,7 +132,7 @@ function AdminShell({ identity }: { identity: string }) {
           <div className="container stack loose">
             <RenewBanner store={store} onRenew={() => go("billing")} />
             {tab === "home" && <DashboardTab {...props} />}
-            {tab === "cakes" && <CakesTab {...props} />}
+            {tab === "cakes" && (store.menu_mode === "album" ? <AlbumTab {...props} /> : <CakesTab {...props} />)}
             {tab === "categories" && <CategoriesTab {...props} />}
             {tab === "shop" && <ShopTab {...props} />}
             {tab === "qr" && <QrTab {...props} />}
@@ -143,7 +144,7 @@ function AdminShell({ identity }: { identity: string }) {
       <nav className="bottom-nav" aria-label="Admin sections">
         {TABS.map(({ id, short, icon: Icon }) => (
           <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
-            <Icon size={22} /><span>{short}</span>
+            <Icon size={22} /><span>{id === "cakes" && store.menu_mode === "album" ? "Album" : short}</span>
           </button>
         ))}
       </nav>

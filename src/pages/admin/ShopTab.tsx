@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bike, ImagePlus, KeyRound, Lock, Save, Trash2 } from "lucide-react";
+import { Bike, ImagePlus, Images, KeyRound, Lock, Save, Trash2 } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
 import { compressImage } from "../../lib/image";
@@ -17,6 +17,7 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
   });
   const [allEggless, setAllEggless] = useState(!!store.all_eggless);
   const [delivery, setDelivery] = useState(!!store.delivery_available);
+  const [albumMode, setAlbumMode] = useState(store.menu_mode === "album");
   const [deliveryNote, setDeliveryNote] = useState(store.delivery_note ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
       tagline: nul(f.tagline), order_note: nul(f.order_note), offer_banner: nul(f.offer_banner),
       all_eggless: allEggless,
       delivery_available: delivery, delivery_note: deliveryNote.trim() || null,
+      menu_mode: albumMode ? "album" : "menu",
     }).eq("id", store.id);
     setBusy(false);
     if (error) return setErr(errMsg(error));
@@ -145,6 +147,13 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
             <input className="input" type="tel" inputMode="numeric" maxLength={15} value={f.whatsapp} onChange={(e) => set("whatsapp", digitsOnly(e.target.value))} placeholder="919876543210" />
           </label>
         </div>
+        <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between", background: albumMode ? "var(--primary-soft)" : undefined }}>
+          <span className="stack" style={{ gap: 0 }}>
+            <span className="row"><Images size={18} />Show my cakes as a photo album</span>
+            <span className="hint">Category-wise photos with minimum kg only — no cake names or prices. Customers send the photo on WhatsApp and you tell them the price.</span>
+          </span>
+          <span className="switch"><input type="checkbox" checked={albumMode} onChange={(e) => setAlbumMode(e.target.checked)} /><span /></span>
+        </label>
         <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between", background: allEggless ? "var(--green-soft)" : undefined }}>
           <span className="stack" style={{ gap: 0 }}>
             <span>All our cakes are eggless (100% eggless shop)</span>

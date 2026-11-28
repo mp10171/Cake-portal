@@ -37,17 +37,22 @@ export default {
 
     try {
       if (match.cakeId) {
-        type CakeRow = { name: string; flavour: string | null; price_per_kg: number; is_eggless: boolean;
-          cake_photos: { path: string; sort_order: number }[]; stores: { name: string; branch: string | null } };
+        type CakeRow = { name: string; code: string | null; flavour: string | null; price_per_kg: number; min_weight_kg: number; is_eggless: boolean;
+          cake_photos: { path: string; sort_order: number }[]; categories: { name: string } | null;
+          stores: { name: string; branch: string | null; menu_mode: string } };
         const cake = await rest<CakeRow>(env,
-          `cakes?select=name,flavour,price_per_kg,is_eggless,cake_photos(path,sort_order),stores!inner(name,branch,slug)` +
+          `cakes?select=name,code,flavour,price_per_kg,min_weight_kg,is_eggless,cake_photos(path,sort_order),categories(name),stores!inner(name,branch,slug,menu_mode)` +
           `&id=eq.${match.cakeId}&stores.slug=eq.${match.slug}&limit=1`);
         if (cake) {
           const photo = [...(cake.cake_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
           const shop = cake.stores.branch ? `${cake.stores.name} (${cake.stores.branch})` : cake.stores.name;
+          const album = cake.stores.menu_mode === "album";
+          const design = cake.code ? `${cake.categories?.name ?? "Cake"} · ${cake.code}` : cake.categories?.name ?? cake.name;
           return new Response(injectMeta(html, {
-            title: `${cake.name} – ${formatRupees(cake.price_per_kg)}/kg | ${shop}`,
-            description: [cake.flavour, cake.is_eggless ? "Eggless" : "With egg", "Order on WhatsApp"].filter(Boolean).join(" · "),
+            title: album ? `${design} | ${shop}` : `${cake.name} – ${formatRupees(cake.price_per_kg)}/kg | ${shop}`,
+            description: (album
+              ? [`Minimum ${cake.min_weight_kg} kg`, cake.is_eggless ? "Eggless" : "With egg", "Order on WhatsApp"]
+              : [cake.flavour, cake.is_eggless ? "Eggless" : "With egg", "Order on WhatsApp"]).filter(Boolean).join(" · "),
             image: media(env, photo?.path),
             url: url.toString(),
           }), { status: 200, headers });

@@ -14,6 +14,7 @@ export interface PublicCake {
   is_eggless: boolean;
   is_featured: boolean;
   badge?: Badge | null;
+  code?: string | null;
   photos: PublicPhoto[];
 }
 
@@ -36,6 +37,7 @@ export interface PublicStore {
   cover_path?: string | null;
   delivery_available?: boolean;
   delivery_note?: string | null;
+  menu_mode?: "menu" | "album";
 }
 
 export type PublicMenu =
@@ -77,6 +79,7 @@ export interface Cake {
   is_visible: boolean;
   is_sample: boolean;
   badge: Badge | null;
+  code: string | null;
   sort_order: number;
   cake_photos?: CakePhoto[];
 }

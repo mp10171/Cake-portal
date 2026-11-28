@@ -157,12 +157,15 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   const [notice, setNotice] = useState<string | null>(null);
   useEffect(() => { saveBasket(store.slug, basket); }, [store.slug, basket]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 2500); return () => clearTimeout(t); }, [notice]);
-  const addToBasket = (item: BasketItem) => { setBasket((b) => [...b, item]); setNotice(`Added “${item.name}” to your list`); };
+  const addToBasket = (item: BasketItem) => { setBasket((b) => [...b, item]); setNotice(`Added “${item.title ?? item.name}” to your list`); };
   const [cat, setCat] = useState<string>("all");
   const [q, setQ] = useState("");
   const [egg, setEgg] = useState<EggFilter>("all");
   const [sort, setSort] = useState<Sort>("featured");
   const [open, setOpen] = useState<PublicCake | null>(() => (initialCakeId ? cakes.find((c) => c.id === initialCakeId) ?? null : null));
+  const album = store.menu_mode === "album";
+  const catName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "Cake";
+  const titleOf = (c: PublicCake) => (album ? albumTitle(c, catName(c.category_id)) : c.name);
 
   const usedCats = useMemo(() => {
     const used = new Set(cakes.map((c) => c.category_id));
@@ -205,12 +208,12 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
       </nav>
 
       <main className="container">
-        <div className="filters">
-          <label className="input-icon">
+        <div className="filters" style={album && store.all_eggless ? { display: "none" } : undefined}>
+          {!album && <label className="input-icon">
             <span className="sr-only">Search cakes</span>
             <Search size={18} />
             <input className="input" type="search" placeholder="Search cake or flavour…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
-          </label>
+          </label>}
           {!store.all_eggless && (
             <div className="seg" role="group" aria-label="Egg filter">
               <button aria-pressed={egg === "all"} onClick={() => setEgg("all")}>All</button>
@@ -218,28 +221,28 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
               <button aria-pressed={egg === "egg"} onClick={() => setEgg("egg")}>With egg</button>
             </div>
           )}
-          <label>
+          {!album && <label>
             <span className="sr-only">Sort</span>
             <select className="input" value={sort} onChange={(e) => setSort(e.target.value as Sort)} style={{ borderRadius: 999 }}>
               <option value="featured">Sort: Featured</option>
               <option value="price_asc">Price: low to high</option>
               <option value="price_desc">Price: high to low</option>
             </select>
-          </label>
+          </label>}
         </div>
 
         {showFavs && (
           <section aria-labelledby="fav-h" style={{ marginBottom: 20 }}>
-            <h2 id="fav-h" className="h3" style={{ marginBottom: 10 }}>⭐ Customer favourites</h2>
+            <h2 id="fav-h" className="h3" style={{ marginBottom: 10, marginTop: album ? 16 : 0 }}>⭐ Customer favourites</h2>
             <ul className="fav-row">
               {favourites.map((c) => {
                 const ph = c.photos[0];
                 const src = mediaUrl(ph?.thumb ?? ph?.path);
                 return (
                   <li key={c.id}>
-                    <button className="fav-card" onClick={() => setOpen(c)} aria-label={`${c.name}, ${formatINR(c.price_per_kg)} per kg`}>
+                    <button className="fav-card" onClick={() => setOpen(c)} aria-label={album ? `${titleOf(c)}, minimum ${formatKg(c.min_weight_kg)} kg` : `${c.name}, ${formatINR(c.price_per_kg)} per kg`}>
                       {src ? <img src={src} alt="" width={320} height={320} loading="lazy" decoding="async" /> : <div className="ph-fallback"><CakeSlice size={32} /></div>}
-                      <span className="fav-body"><span className="fav-name">{c.name}</span><span className="fav-price">{formatINR(c.price_per_kg)}/kg</span></span>
+                      <span className="fav-body"><span className="fav-name">{titleOf(c)}</span><span className="fav-price">{album ? `Min ${formatKg(c.min_weight_kg)} kg` : `${formatINR(c.price_per_kg)}/kg`}</span></span>
                     </button>
                   </li>
                 );
@@ -248,7 +251,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
           </section>
         )}
 
-        {showFavs && <h2 className="h3" style={{ marginBottom: 10 }}>All cakes</h2>}
+        {showFavs && !album && <h2 className="h3" style={{ marginBottom: 10 }}>All cakes</h2>}
         {list.length === 0 ? (
           cakes.length === 0 ? (
             <EmptyState icon={<CakeSlice size={30} />} title="Menu coming soon" text="This shop is adding its cakes. You can still send a special order below." />
@@ -256,6 +259,22 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
             <EmptyState icon={<SearchX size={30} />} title="No cakes match" text="Try another search or filter — or tell the shop your idea with a special order."
               action={filtered ? <button className="btn" onClick={reset}>Clear filters</button> : undefined} />
           )
+        ) : album ? (
+          // Photo album: grouped by category when "All" is selected
+          (cat === "all" ? usedCats.map((k) => ({ id: k.id, name: k.name, items: list.filter((c) => c.category_id === k.id) }))
+            .concat(list.some((c) => !c.category_id) ? [{ id: "none", name: "More cakes", items: list.filter((c) => !c.category_id) }] : [])
+            : [{ id: cat, name: cat === "best" ? "⭐ Best sellers" : catName(cat), items: list }])
+            .filter((g) => g.items.length)
+            .map((g, gi) => (
+              <section key={g.id} className="album-section" aria-labelledby={`alb-${g.id}`}>
+                <h2 id={`alb-${g.id}`} className="album-head"><span>{g.name}</span><span className="muted small">{g.items.length} photo{g.items.length > 1 ? "s" : ""}</span></h2>
+                <ul className="album-grid">
+                  {g.items.map((c, i) => (
+                    <li key={c.id}><AlbumTile cake={c} title={titleOf(c)} eager={gi === 0 && i < 6} onOpen={() => setOpen(c)} /></li>
+                  ))}
+                </ul>
+              </section>
+            ))
         ) : (
           <ul className="cake-grid">
             {list.map((c, i) => (
@@ -273,7 +292,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
         {basket.length ? (
           <button className="btn primary lg float-main" onClick={() => setBasketOpen(true)}>
             <ShoppingBag size={20} />
-            <span>{basket.length} cake{basket.length > 1 ? "s" : ""} · ≈ {formatINR(total)}</span>
+            <span>{basket.length} cake{basket.length > 1 ? "s" : ""}{album ? " selected" : ` · ≈ ${formatINR(total)}`}</span>
             <span className="float-cta">Review & send</span>
           </button>
         ) : (
@@ -285,9 +304,29 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
       </div>
       {notice && <div className="toast-wrap" role="status" style={{ bottom: 96 }}><div className="toast">{notice}</div></div>}
 
-      {open && <CakeSheet store={store} cake={open} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
-      {basketOpen && <BasketSheet store={store} items={basket} onChange={setBasket} onClose={() => setBasketOpen(false)} onSent={() => { setBasket([]); setBasketOpen(false); setNotice("Inquiry opened in WhatsApp — list cleared"); }} />}
+      {open && <CakeSheet store={store} cake={open} album={album} title={titleOf(open)} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
+      {basketOpen && <BasketSheet store={store} album={album} items={basket} onChange={setBasket} onClose={() => setBasketOpen(false)} onSent={() => { setBasket([]); setBasketOpen(false); setNotice("Inquiry opened in WhatsApp — list cleared"); }} />}
     </>
+  );
+}
+
+export function albumTitle(c: PublicCake, categoryName: string): string {
+  return c.code ? `${categoryName} · ${c.code}` : categoryName;
+}
+
+/** Album tile: photo first, with only the design code and minimum weight. */
+function AlbumTile({ cake, title, onOpen, eager }: { cake: PublicCake; title: string; onOpen: () => void; eager: boolean }) {
+  const photo = cake.photos[0];
+  const src = mediaUrl(photo?.thumb ?? photo?.path);
+  return (
+    <button className="album-tile" onClick={onOpen} aria-label={`${title}, minimum ${formatKg(cake.min_weight_kg)} kg`}>
+      {src ? <img src={src} alt="" width={480} height={480} loading={eager ? "eager" : "lazy"} decoding="async" /> : <div className="ph-fallback"><CakeSlice size={36} /></div>}
+      {cake.badge && <span className="album-badge"><CakeBadge badge={cake.badge} /></span>}
+      <span className="album-meta">
+        {cake.code && <span className="album-code">{cake.code}</span>}
+        <span className="album-min">Min {formatKg(cake.min_weight_kg)} kg</span>
+      </span>
+    </button>
   );
 }
 
