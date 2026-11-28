@@ -612,3 +612,9 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
   .folder-row .li-btn { flex: 1 1 100%; }
   .folder-row .folder-actions { width: 100%; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 4px; }
 }
+
+/* Special order tab */
+.chip.special { border-color: var(--butter); }
+.chip.special[aria-pressed="true"] { background: var(--butter); color: var(--butter-ink); }
+.folder-tile.special { border: 2px dashed var(--primary); }
+.special-cover { display: grid; place-items: center; align-content: center; gap: 6px; background: linear-gradient(140deg, var(--primary-soft), var(--butter-soft)); color: var(--primary); font-weight: 800; font-size: 14px; }

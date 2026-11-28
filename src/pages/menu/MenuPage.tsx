@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bike, CakeSlice, Clock, Info, MapPin, MessageCircle, Phone, Search, SearchX, ShoppingBag, Sparkles, Store as StoreIcon, WifiOff } from "lucide-react";
+import { Bike, CakeSlice, Clock, Info, MapPin, MessageCircle, Phone, Search, SearchX, ShoppingBag, Sparkles, WifiOff } from "lucide-react";
 import { fetchMenu, logView, readCachedMenu, writeCachedMenu } from "../../lib/publicApi";
 import type { PublicCake, PublicMenu, PublicStore } from "../../lib/types";
 import { mediaUrl, PORTAL_NAME } from "../../config";
@@ -130,7 +130,6 @@ function Header({ store }: { store: PublicStore }) {
         </div>
         <div className="trust-row" aria-label="About this shop">
           <span className="trust"><MessageCircle size={16} />Order on WhatsApp</span>
-          <span className="trust"><StoreIcon size={16} />Pickup</span>
           {store.delivery_available && <span className="trust"><Bike size={16} />Home delivery</span>}
         </div>
         {store.address && (
@@ -186,6 +185,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   const filtered = q || cat !== "all";
   const favourites = useMemo(() => cakes.filter((c) => c.badge || c.is_featured).slice(0, 10), [cakes]);
   const showFavs = !album && !filtered && favourites.length >= 2;
+  const special = !album && cat === "special";
   const total = basketTotal(basket);
   const hello = store.whatsapp ? waLink(store.whatsapp, `Hi ${store.name}${store.branch ? ` (${store.branch})` : ""}, I have a cake inquiry.`) : null;
   const reset = () => { setQ(""); setCat("all"); };
@@ -194,10 +194,12 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
     <>
       <Header store={store} />
 
-      {!album && <nav className="sticky-bar" aria-label="Cake categories" style={{ marginTop: 16 }}>
+      {!album && <h2 className="welcome-q center" style={{ fontSize: 24, marginTop: 20 }}>How may I help you?</h2>}
+      {!album && <nav className="sticky-bar" aria-label="Cake categories" style={{ marginTop: 8 }}>
         <div className="chips">
           <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>All cakes</button>
           {hasBest && <button className="chip" aria-pressed={cat === "best"} onClick={() => setCat("best")}>⭐ Best sellers</button>}
+          <button className="chip special" aria-pressed={cat === "special"} onClick={() => setCat("special")}>✨ Special order</button>
           {usedCats.map((c) => (
             <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>
           ))}
@@ -205,7 +207,9 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
       </nav>}
 
       <main className="container">
-        {!album && (
+        {!album && cat === "special" && <div style={{ marginTop: 16 }}><SpecialOrder store={store} /></div>}
+
+        {!album && cat !== "special" && (
           <div className="filters">
             <label className="input-icon">
               <span className="sr-only">Search cakes</span>
@@ -244,11 +248,11 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
         )}
 
         {showFavs && !album && <h2 className="h3" style={{ marginBottom: 10 }}>All cakes</h2>}
-        {list.length === 0 ? (
+        {special ? null : list.length === 0 && !album ? (
           cakes.length === 0 ? (
-            <EmptyState icon={<CakeSlice size={30} />} title="Menu coming soon" text="This shop is adding its cakes. You can still send a special order below." />
+            <EmptyState icon={<CakeSlice size={30} />} title="Menu coming soon" text="This shop is adding its cakes. Tap “✨ Special order” to tell them your idea." />
           ) : (
-            <EmptyState icon={<SearchX size={30} />} title="No cakes match" text="Try another search or filter — or tell the shop your idea with a special order."
+            <EmptyState icon={<SearchX size={30} />} title="No cakes match" text="Try another search or category — or tap “✨ Special order” to tell the shop your idea."
               action={filtered ? <button className="btn" onClick={reset}>Clear filters</button> : undefined} />
           )
         ) : album ? (
@@ -261,7 +265,6 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
           </ul>
         )}
 
-        <SpecialOrder store={store} />
       </main>
 
       <footer className="footer-mini" style={{ paddingBottom: 120 }}>Powered by <strong>{PORTAL_NAME}</strong></footer>

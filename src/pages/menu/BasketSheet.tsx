@@ -23,7 +23,7 @@ export default function BasketSheet({ store, items, onChange, onClose, onSent, a
   const update = (key: string, patch: Partial<BasketItem>) => onChange(items.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   const remove = (key: string) => { const next = items.filter((i) => i.key !== key); onChange(next); if (!next.length) onClose(); };
 
-  const text = basketInquiryText(store, items, { mode, address, neededOn: date, time, name }, (id) => cakeUrl(store.slug, id), { prices: !album });
+  const text = basketInquiryText(store, items, { mode: store.delivery_available ? mode : undefined, address, neededOn: date, time, name }, (id) => cakeUrl(store.slug, id), { prices: !album });
   const href = store.whatsapp ? waLink(store.whatsapp, text) : null;
 
   function sent() {
@@ -65,14 +65,16 @@ export default function BasketSheet({ store, items, onChange, onClose, onSent, a
 
         {!album && <div className="price-panel"><span className="label">Approx total</span><span className="total">{formatINR(total)}</span></div>}
 
+        {store.delivery_available && (
         <div className="field">
           <span className="label">Pickup or delivery?</span>
           <div className="seg" role="group" aria-label="Pickup or delivery">
             <button type="button" aria-pressed={mode === "pickup"} onClick={() => setMode("pickup")}><StoreIcon size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Pickup</button>
-            {store.delivery_available && <button type="button" aria-pressed={mode === "delivery"} onClick={() => setMode("delivery")}><Bike size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Home delivery</button>}
+            <button type="button" aria-pressed={mode === "delivery"} onClick={() => setMode("delivery")}><Bike size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Home delivery</button>
           </div>
           {mode === "delivery" && store.delivery_note && <span className="hint">{store.delivery_note}</span>}
         </div>
+        )}
         {mode === "delivery" && (
           <label className="field"><span>Delivery address</span>
             <textarea className="input" rows={2} maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, society, area, landmark" autoComplete="street-address" />

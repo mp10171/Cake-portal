@@ -46,7 +46,7 @@ export function albumInquiryText(
 }
 
 export interface OrderDetails {
-  mode: "pickup" | "delivery";
+  mode?: "pickup" | "delivery"; // omitted when the shop does not offer delivery
   address?: string;
   neededOn?: string;
   time?: string;
@@ -73,7 +73,7 @@ export function basketInquiryText(store: StoreLike, items: BasketItem[], d: Orde
   });
   lines.push("");
   if (prices) lines.push(`*Approx total: ${formatINR(total)}*`);
-  lines.push(`${d.mode === "delivery" ? "Delivery" : "Pickup from shop"}${d.mode === "delivery" && d.address?.trim() ? `: ${d.address.trim()}` : ""}`);
+  if (d.mode) lines.push(`${d.mode === "delivery" ? "Delivery" : "Pickup from shop"}${d.mode === "delivery" && d.address?.trim() ? `: ${d.address.trim()}` : ""}`);
   lines.push(`Needed on: ${[d.neededOn ? formatDate(d.neededOn) : "", d.time ?? ""].filter(Boolean).join(", ") || "-"}`);
   lines.push(`Name: ${d.name?.trim() || "-"}`);
   return lines.join("\n");
