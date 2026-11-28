@@ -5,7 +5,7 @@ Allow about 45 minutes for the first setup.
 
 ```
 Customer phone ──► Cloudflare Pages (static SPA)  ──► Supabase REST / RPC (get_public_menu, log_*)
-Store admin    ──► same SPA (/admin, /superadmin) ──► Supabase Auth (OTP) + REST + Storage
+Store admin    ──► same SPA (/admin, /superadmin) ──► Supabase Auth (email + password) + REST + Storage
 Razorpay       ──► Edge Function razorpay-webhook ──► subscriptions / payments / stores.paid_until
 ```
 
@@ -42,7 +42,7 @@ The migration can be run more than once safely. It creates:
 - **RLS tests:** run `supabase/tests/rls.test.sql`. It wraps everything in a transaction and rolls back, so it changes nothing. You should see `ALL RLS TESTS PASSED`.
 
 ### 1.4 Auth: password login only, no public sign-up
-Store accounts are created **only** by the super admin, through the `create-store` Edge Function. Owners log in with a **Login ID** (for example `sweet-corner-satellite@cakeportal.in`) and a password.
+Store accounts are created **only** by the super admin, through the `create-store` Edge Function. Everyone logs in with **email + password** only. There is no mobile OTP, no email OTP and no magic link. When registering a store you can enter the owner's real email, or leave it empty to auto-generate one such as `sweet-corner-satellite@cakeportal.in`.
 
 1. Go to **Authentication → Sign In / Providers**:
    - Keep **Email** enabled. It is needed for password login.
@@ -51,7 +51,9 @@ Store accounts are created **only** by the super admin, through the `create-stor
    - Leave **Phone** disabled.
 2. Go to **Authentication → URL Configuration** and set the **Site URL** to `https://menu.yourdomain.in`.
 
-Login IDs end with `LOGIN_EMAIL_DOMAIN`. These addresses never receive email, so you don't have to own the domain.
+Auto-generated login emails end with `LOGIN_EMAIL_DOMAIN`. They never receive email, so you don't have to own the domain.
+
+Supabase has no separate switch to turn off magic links while password login stays on. The app never shows OTP or magic-link options, and with sign-up off, Supabase only sends them to existing users' real inboxes. Auto-generated addresses cannot receive them.
 
 ### 1.5 Make yourself super admin
 1. Go to **Authentication → Users → Add user → Create new user**. Enter your email and a strong password, and tick **Auto Confirm User**.
@@ -131,7 +133,7 @@ How billing works:
    - Build output directory: `dist`
    - Environment variable `NODE_VERSION` = `22`
 4. Add these environment variables for both Production and Preview:
-   `VITE_PORTAL_NAME`, `VITE_SITE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_RAZORPAY_KEY_ID`, `VITE_SUPPORT_WHATSAPP`, `VITE_LOGIN_DOMAIN`
+   `VITE_PORTAL_NAME`, `VITE_SITE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_RAZORPAY_KEY_ID`, `VITE_SUPPORT_WHATSAPP` (used by "Forgot password? Contact admin on WhatsApp")
    - **Never** add the service_role key here. The build stops with an error if a `VITE_` variable contains one.
 5. Click **Deploy**.
 
@@ -154,12 +156,12 @@ How billing works:
 
 | Task | Where |
 |---|---|
-| Onboard a shop | `/superadmin → Register store`. This creates the Login ID, a random password and the starter menu. Then use **Send on WhatsApp**. The password is shown only once. |
+| Onboard a shop | `/superadmin → Register store`. This creates the login email (yours or auto-generated), a random password and the starter menu. Then use **Send on WhatsApp**. The password is shown only once. |
 | Owner forgot password | `/superadmin → Reset password` on the store row. A new password is shown once; send it on WhatsApp. |
-| Owner first login | Owner opens `/admin`, enters the Login ID and password, then changes the password under Shop details → Change password. |
+| Owner first login | Owner opens `/admin`, enters the email and password, then changes the password under Shop details → Change password. |
 | Offline payment | `/superadmin → Manage → Extend` (+30/+365 days, choose plan) |
 | Block a store | `/superadmin → Manage → Suspend`. The menu goes offline immediately. |
-| Change a slug | SQL editor: `update stores set slug='new' where slug='old';` (re-print the QR code!). The Login ID does not change. |
+| Change a slug | SQL editor: `update stores set slug='new' where slug='old';` (re-print the QR code!). The login email does not change. |
 | Revenue | `/superadmin → Payments` |
 
 Plan limits are enforced in the database:

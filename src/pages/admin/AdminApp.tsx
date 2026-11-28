@@ -32,7 +32,7 @@ export default function AdminApp() {
   const session = useSession();
   useEffect(() => { document.title = `Store admin | ${PORTAL_NAME}`; }, []);
   if (session === undefined) return <div className="spinner" role="status" aria-label="Loading" />;
-  if (!session) return <Login title="Store login" subtitle="Log in with the Login ID and password you received on WhatsApp." />;
+  if (!session) return <Login title="Store login" subtitle="Log in with the email and password you received from the admin." />;
   return <FeedbackProvider><AdminShell identity={session.user.email ?? ""} /></FeedbackProvider>;
 }
 

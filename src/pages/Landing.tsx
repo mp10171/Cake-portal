@@ -19,7 +19,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { title: "We register your shop", text: "Message us on WhatsApp. We create your store and send your Login ID and password." },
+  { title: "We register your shop", text: "Message us on WhatsApp. We create your store and send your login email and password." },
   { title: "Add cakes & print QR", text: "Upload photos, set price per kg and minimum weight, then print your A5 standee." },
   { title: "Receive WhatsApp inquiries", text: "Customers scan, choose and tap “Send inquiry”. You confirm the order on WhatsApp." },
 ];

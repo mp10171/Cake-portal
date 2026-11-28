@@ -8,7 +8,7 @@ The portal name comes from `VITE_PORTAL_NAME`. Set it to your brand. It appears 
 | Path | Who | What |
 |---|---|---|
 | `/s/{slug}` | Customers (no login) | Menu, search and filters, cake bottom sheet with weight stepper and live total, WhatsApp inquiry, special-order form |
-| `/admin` | Store owner (Login ID + password, created by super admin) | Dashboard, Cakes, Categories, Shop details, QR code / A5 standee PDF, Billing, Change password |
+| `/admin` | Store owner (email + password only, account created by super admin) | Dashboard, Cakes, Categories, Shop details, QR code / A5 standee PDF, Billing, Change password |
 | `/superadmin` | Platform owner | Dashboard, register store (generates login + password), reset password, suspend/activate, extend plan, payments |
 | `/` | Public | Simple landing and pricing page |
 
@@ -20,7 +20,7 @@ supabase/
   tests/rls.test.sql                   RLS/RPC test suite (runs in a rolled-back transaction)
   migrations/20261128000000_store_accounts.sql  owner fields, my_stores(), no auto-claim
   make-super-admin.sql                 one-time SQL to make your account super admin
-  functions/create-store               super admin only: auth user + store + link, returns Login ID/password once
+  functions/create-store               super admin only: auth user + store + link, returns login email + password once
   functions/reset-store-password       super admin only: new random password, returned once
   functions/razorpay-create-subscription  creates a Razorpay subscription for the logged-in owner
   functions/razorpay-webhook              verifies the signature and updates subscriptions/payments/paid_until

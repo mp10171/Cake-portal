@@ -139,7 +139,7 @@ function ChangePassword({ loginId }: { loginId: string | null }) {
   return (
     <form className="card pad-lg stack" onSubmit={submit} id="change-password">
       <h2 className="h3 row"><KeyRound size={20} />Change password</h2>
-      {loginId && <p className="small muted">Login ID: <strong className="mono">{loginId}</strong></p>}
+      {loginId && <p className="small muted">Login email: <strong className="mono">{loginId}</strong></p>}
       <div className="grid-2 collapse">
         <label className="field"><span>New password</span><input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
         <label className="field"><span>Repeat new password</span><input className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>

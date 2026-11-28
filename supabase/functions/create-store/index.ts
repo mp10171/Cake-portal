@@ -1,6 +1,7 @@
-// POST (super admin only) { name, branch?, city?, owner_name, owner_mobile, owner_whatsapp?, plan, trial_days }
-// Creates: auth user (Login ID + random password, email pre-confirmed), store row (status "trial"),
-// store_members link. Returns the Login ID and password ONCE — they are not stored anywhere readable.
+// POST (super admin only) { name, branch?, city?, owner_name, owner_email?, owner_mobile, owner_whatsapp?, plan, trial_days }
+// Creates: auth user with supabase.auth.admin.createUser (email + random password, email_confirm: true),
+// store row (status "trial"), store_members link. Returns the login email and password ONCE.
+// If owner_email is empty, a login email "<slug>@LOGIN_EMAIL_DOMAIN" is generated.
 import { corsHeaders, json } from "../_shared/cors.ts";
 import { generatePassword, HttpError, loginIdFor, normalizeIndianPhone, requireSuperAdmin, slugify } from "../_shared/superadmin.ts";
 
@@ -27,6 +28,8 @@ Deno.serve(async (req) => {
     const ownerWhatsapp = normalizeIndianPhone(body.owner_whatsapp) ?? ownerMobile;
     const plan = PLANS.includes(body.plan) ? body.plan : "basic_monthly";
     const trialDays = Math.max(0, Math.min(90, Math.floor(Number(body.trial_days ?? 14)) || 0));
+    const ownerEmail = String(body.owner_email ?? "").trim().toLowerCase() || null;
+    if (ownerEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) || ownerEmail.length > 254)) throw new HttpError(400, "Enter a valid login email");
 
     if (!name || name.length > 80) throw new HttpError(400, "Store name is required (max 80 characters)");
     if (!ownerMobile || !/^91[6-9]\d{9}$/.test(ownerMobile)) throw new HttpError(400, "Enter a valid 10-digit Indian mobile number");
@@ -43,7 +46,7 @@ Deno.serve(async (req) => {
       slug = `${base}-${i}`;
     }
 
-    const loginId = loginIdFor(slug);
+    const loginId = ownerEmail ?? loginIdFor(slug);
     const password = generatePassword(10);
 
     const { data: created, error: userErr } = await admin.auth.admin.createUser({
@@ -52,7 +55,10 @@ Deno.serve(async (req) => {
       email_confirm: true,
       user_metadata: { role: "store_owner", store_slug: slug, owner_name: ownerName },
     });
-    if (userErr || !created.user) throw new HttpError(400, userErr?.message ?? "Could not create login");
+    if (userErr || !created.user) {
+      const msg = userErr?.message ?? "Could not create login";
+      throw new HttpError(400, /already been registered|already exists/i.test(msg) ? "This login email is already used by another account" : msg);
+    }
     createdUserId = created.user.id;
 
     const paidUntil = new Date(Date.now() + trialDays * 86400000).toISOString();

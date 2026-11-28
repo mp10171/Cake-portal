@@ -7,8 +7,6 @@ export const SUPABASE_ANON_KEY: string = env.VITE_SUPABASE_ANON_KEY || "";
 export const RAZORPAY_KEY_ID: string = env.VITE_RAZORPAY_KEY_ID || "";
 export const SUPPORT_WHATSAPP: string = env.VITE_SUPPORT_WHATSAPP || "";
 export const MEDIA_BUCKET = "store-media";
-/** Store Login IDs look like "sweet-corner-satellite@cakeportal.in". Owners may type just the part before "@". */
-export const LOGIN_DOMAIN: string = (env.VITE_LOGIN_DOMAIN || "cakeportal.in").toLowerCase();
 
 export const GRACE_DAYS = 7;
 

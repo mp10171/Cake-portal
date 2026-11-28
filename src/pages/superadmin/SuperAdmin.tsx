@@ -38,7 +38,7 @@ export default function SuperAdmin() {
   }, [session]);
 
   if (session === undefined) return <div className="spinner" role="status" aria-label="Loading" />;
-  if (!session) return <Login title="Super admin" subtitle="Platform owner login." idLabel="Email" />;
+  if (!session) return <Login title="Super admin" subtitle="Platform owner login." />;
   if (allowed === null) return <div className="spinner" role="status" aria-label="Loading" />;
   if (!allowed)
     return (
@@ -290,7 +290,7 @@ function ExtendSheet({ row, onClose, onDone }: { row: Row; onClose: () => void; 
 /* ---------------- Register store ---------------- */
 
 function RegisterView({ onCreated }: { onCreated: (c: Credentials) => void }) {
-  const [f, setF] = useState({ name: "", branch: "", city: "", owner_name: "", owner_mobile: "", owner_whatsapp: "", plan: "basic_monthly" as PlanCode, trial_days: "14" });
+  const [f, setF] = useState({ name: "", branch: "", city: "", owner_name: "", owner_email: "", owner_mobile: "", owner_whatsapp: "", plan: "basic_monthly" as PlanCode, trial_days: "14" });
   const [sameWa, setSameWa] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -304,10 +304,12 @@ function RegisterView({ onCreated }: { onCreated: (c: Credentials) => void }) {
     if (!/^[6-9]\d{9}$/.test(mobile)) return setErr("Enter the owner's 10-digit mobile number");
     const wa = sameWa ? mobile : digitsOnly(f.owner_whatsapp);
     if (!sameWa && wa.length < 10) return setErr("Enter the owner's WhatsApp number");
+    const ownerEmail = f.owner_email.trim().toLowerCase();
+    if (ownerEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) return setErr("Enter a valid login email, or leave it empty to auto-generate one");
     setBusy(true);
     try {
       const res = await invokeFn<Credentials>("create-store", {
-        name: f.name.trim(), branch: f.branch.trim(), city: f.city.trim(), owner_name: f.owner_name.trim(),
+        name: f.name.trim(), branch: f.branch.trim(), city: f.city.trim(), owner_name: f.owner_name.trim(), owner_email: ownerEmail,
         owner_mobile: mobile, owner_whatsapp: wa, plan: f.plan, trial_days: Number(f.trial_days),
       });
       onCreated(res);
@@ -322,7 +324,7 @@ function RegisterView({ onCreated }: { onCreated: (c: Credentials) => void }) {
     <>
       <div className="page-head"><h1 className="h1">Register new store</h1></div>
       <form className="card pad-lg stack" onSubmit={submit} style={{ maxWidth: 760 }}>
-        <p className="muted">We create the owner's login with a strong random password and a starter menu. You'll see the password <strong>once</strong> — send it on WhatsApp.</p>
+        <p className="muted">We create the owner's email + password login (strong random password) and a starter menu. You'll see the password <strong>once</strong> — send it on WhatsApp.</p>
         <h2 className="h3">Store</h2>
         <label className="field"><span>Store name *</span><input className="input" required maxLength={80} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Sweet Corner" /></label>
         <div className="grid-2 collapse">
@@ -330,7 +332,13 @@ function RegisterView({ onCreated }: { onCreated: (c: Credentials) => void }) {
           <label className="field"><span>City</span><input className="input" maxLength={60} value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Ahmedabad" /></label>
         </div>
         <h2 className="h3" style={{ marginTop: 8 }}>Owner</h2>
-        <label className="field"><span>Owner name</span><input className="input" maxLength={80} value={f.owner_name} onChange={(e) => set("owner_name", e.target.value)} autoComplete="off" /></label>
+        <div className="grid-2 collapse">
+          <label className="field"><span>Owner name</span><input className="input" maxLength={80} value={f.owner_name} onChange={(e) => set("owner_name", e.target.value)} autoComplete="off" /></label>
+          <label className="field"><span>Login email (optional)</span>
+            <input className="input" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" value={f.owner_email} onChange={(e) => set("owner_email", e.target.value)} placeholder="Leave empty to auto-generate" />
+          </label>
+        </div>
+        <p className="hint">If empty, a login email like <span className="mono">store-name-area@cakeportal.in</span> is created. No email is ever sent to it.</p>
         <div className="grid-2 collapse">
           <label className="field"><span>Owner mobile *</span>
             <div className="input-affix"><span className="affix">+91</span>
@@ -393,7 +401,7 @@ function CredentialsSheet({ creds, onClose }: { creds: Credentials; onClose: () 
           <p>{creds.store.name}{creds.store.branch ? ` – ${creds.store.branch}` : ""}</p>
         </div>
         <div className="cred">
-          <div className="cred-row"><span className="label">Login ID</span><span className="v mono">{creds.login_id}</span></div>
+          <div className="cred-row"><span className="label">Login email</span><span className="v mono">{creds.login_id}</span></div>
           <div className="cred-row"><span className="label">Password</span><span className="v mono">{creds.password}</span></div>
           <div className="cred-row"><span className="label">Menu link</span><a className="bold" href={storeUrl(creds.store.slug)} target="_blank" rel="noopener noreferrer" style={{ wordBreak: "break-all" }}>{storeUrl(creds.store.slug)}</a></div>
         </div>

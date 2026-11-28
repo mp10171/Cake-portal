@@ -14,7 +14,7 @@ export function credentialsText(c: Credentials): string {
     ``,
     `*Shop:* ${shop}`,
     `*Admin login:* ${SITE_URL}/admin`,
-    `*Login ID:* ${c.login_id}`,
+    `*Login email:* ${c.login_id}`,
     `*Password:* ${c.password}`,
     ``,
     `*Your menu link:* ${storeUrl(c.store.slug)}`,

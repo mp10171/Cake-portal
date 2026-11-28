@@ -41,7 +41,7 @@ npx supabase login
 npx supabase link --project-ref fdocatkiudznjrccrihk
 ```
 
-③ Login ID નું domain secret સેટ કરો:
+③ આપમેળે બનતા login email નું domain secret સેટ કરો:
 ```bash
 npx supabase secrets set LOGIN_EMAIL_DOMAIN=cakeportal.in
 ```
@@ -100,7 +100,7 @@ select u.email from public.super_admins s join auth.users u on u.id = s.user_id;
 2. **Allow new users to sign up** → **OFF** કરો.
 3. **Confirm email** → **OFF** કરો. દુકાનના account પહેલેથી confirmed બને છે.
 4. **Email** provider **ચાલુ (enabled)** જ રાખો, કારણ કે password login માટે જરૂરી છે.
-5. **Phone** provider બંધ રાખો.
+5. **Phone** provider બંધ રાખો. (Mobile OTP કે Magic link login એપમાં ક્યાંય નથી — ફક્ત Email + Password.)
 6. નીચે **Save** દબાવો.
 
 હવે કોઈ જાતે account બનાવી શકશે નહીં. ફક્ત તમે (Super Admin) જ દુકાન રજીસ્ટર કરી શકશો.
@@ -117,9 +117,10 @@ select u.email from public.super_admins s join auth.users u on u.id = s.user_id;
    - Branch: `Satellite`
    - City: `Ahmedabad`
    - Owner name: તમારું નામ
+   - Login email: ખાલી રાખો (આપમેળે બનશે) અથવા દુકાનદારનો સાચો email લખો
    - Owner mobile: તમારો 10 આંકડાનો નંબર
 4. **Create store & login** દબાવો.
-5. **"Store ready"** કાર્ડમાં Login ID અને Password દેખાશે.
+5. **"Store ready"** કાર્ડમાં Login email અને Password દેખાશે.
    - ⚠️ આ password **ફક્ત એક જ વાર** દેખાય છે.
    - **Copy details** દબાવો, અથવા **Send on WhatsApp** દબાવીને પોતાને મોકલો.
 6. **Done** દબાવો.
@@ -129,7 +130,8 @@ select u.email from public.super_admins s join auth.users u on u.id = s.user_id;
    - Chrome માં: `Ctrl + Shift + N`
    - Mac માં: `Cmd + Shift + N`
 2. `https://તમારી-સાઇટ.pages.dev/admin` ખોલો.
-3. Copy કરેલા **Login ID** અને **Password** નાખો → **Log in**.
+3. Copy કરેલા **Email** અને **Password** નાખો → **Log in**.
+   - Password ભૂલી જાઓ તો login પેજ પર **"Forgot password? Contact admin on WhatsApp"** દબાવો.
 4. Dashboard ખૂલશે. **Cakes** માં sample કેક દેખાશે. એક કેક ખોલો, ભાવ બદલો અને ફોટો ઉમેરો → **Save**.
 5. **Shop details** → નીચે **Change password** થી નવો password રાખી જુઓ.
 6. **View my menu** દબાવો. મોબાઇલમાં ગ્રાહકનું મેનુ ખૂલશે.
@@ -146,6 +148,6 @@ select u.email from public.super_admins s join auth.users u on u.id = s.user_id;
 | દેખાતો મેસેજ | ઉકેલ |
 |---|---|
 | "Only the platform super admin can do this" | પગલું (ખ) નું SQL ફરી ચલાવો. Email બરાબર લખ્યો છે ને તે ચકાસો. |
-| "Login ID or password is incorrect" | Login ID પૂરો લખો (`...@cakeportal.in`), અથવા Super Admin પાસે Reset password કરાવો. |
+| "Email or password is incorrect" | પૂરો email લખો (દા.ત. `...@cakeportal.in`), અથવા Super Admin પાસે Reset password કરાવો. |
 | Register store માં "Failed to send a request" | Edge Function deploy નથી થયું. પગલું (ક) ④ ફરી ચલાવો. |
-| "Could not create login" | ડેશબોર્ડ → Authentication → Users માં એ જ Login ID પહેલેથી છે કે નહીં તે જુઓ. |
+| "Could not create login" | ડેશબોર્ડ → Authentication → Users માં એ જ email પહેલેથી છે કે નહીં તે જુઓ. ("This login email is already used" આવે તો બીજો email વાપરો.) |
