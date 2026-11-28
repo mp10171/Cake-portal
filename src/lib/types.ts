@@ -33,6 +33,9 @@ export interface PublicStore {
   logo_path: string | null;
   offer_banner: string | null;
   all_eggless?: boolean;
+  cover_path?: string | null;
+  delivery_available?: boolean;
+  delivery_note?: string | null;
 }
 
 export type PublicMenu =

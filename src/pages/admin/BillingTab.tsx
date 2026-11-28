@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BadgeCheck, CheckCircle2, Receipt } from "lucide-react";
+import { BadgeCheck, CheckCircle2, CreditCard, Receipt, RefreshCw, ShieldCheck } from "lucide-react";
 import EmptyState from "../../components/EmptyState";
 import type { StoreProps } from "./AdminApp";
 import { errMsg, invokeFn, supabase } from "../../lib/supabase";
@@ -27,6 +27,7 @@ export default function BillingTab({ store, reloadStore }: StoreProps) {
   const [payments, setPayments] = useState<Payment[]>([]);
   const [busy, setBusy] = useState<PlanCode | null>(null);
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [plan, setPlan] = useState<PlanCode>(store.plan);
 
   useEffect(() => {
     supabase.from("payments").select("id, amount_paise, status, method, paid_at").eq("store_id", store.id).order("paid_at", { ascending: false }).limit(24)
@@ -81,24 +82,45 @@ export default function BillingTab({ store, reloadStore }: StoreProps) {
       </div>
       {msg && <p className={`banner ${msg.kind}`} role="status">{msg.text}</p>}
 
-      <div className="plan-grid">
+      <h2 className="h3">1. Choose your plan</h2>
+      <div className="plan-grid" role="radiogroup" aria-label="Plans">
         {(Object.keys(PLANS) as PlanCode[]).map((code) => {
           const p = PLANS[code];
-          const current = code === store.plan && status === "active";
+          const selected = code === plan;
           return (
-            <div key={code} className={`card plan-card${code === store.plan ? " featured" : ""}`}>
+            <button key={code} type="button" role="radio" aria-checked={selected} onClick={() => setPlan(code)}
+              className={`card plan-card${selected ? " featured" : ""}`} style={{ textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit" }}>
               {code === store.plan && <span className="tag butter ribbon"><BadgeCheck size={14} />Your plan</span>}
-              <strong className="h3">{p.label}</strong>
-              <div className="price">{p.price}<small> / {p.per}</small></div>
+              <span className="row between"><strong className="h3">{p.label}</strong>{selected && <CheckCircle2 size={22} color="var(--primary)" />}</span>
+              <span className="price">{p.price}<small> / {p.per}</small></span>
               <ul>{p.features.map((f) => <li key={f}><CheckCircle2 size={18} />{f}</li>)}</ul>
-              <button className={`btn block ${current ? "" : "primary"}`} disabled={!!busy || status === "suspended"} onClick={() => subscribe(code)}>
-                {busy === code ? "Opening…" : current ? "Renew / change card" : "Subscribe"}
-              </button>
-            </div>
+            </button>
           );
         })}
       </div>
-      <p className="small muted">Pay with UPI AutoPay or card. Billing starts after your remaining trial/paid days. Cancel anytime by contacting support.</p>
+
+      <h2 className="h3">2. Start AutoPay for {PLANS[plan].label} ({PLANS[plan].price}/{PLANS[plan].per})</h2>
+      {RAZORPAY_KEY_ID ? (
+        <div className="card pad-lg stack">
+          <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
+            <span className="tile k" style={{ padding: 0 }}><span className="ic green"><CreditCard size={18} /></span></span>
+            <div className="li-main">
+              <strong>UPI AutoPay (GPay, PhonePe, Paytm…) or card</strong>
+              <span className="small muted">Approve once in your UPI app or with your card. Your plan then renews automatically every {PLANS[plan].per} — no need to pay manually.</span>
+            </div>
+          </div>
+          <ul className="small muted" style={{ margin: 0, paddingLeft: 0, listStyle: "none", display: "grid", gap: 6 }}>
+            <li className="row"><RefreshCw size={16} />Renews automatically; your menu never goes offline</li>
+            <li className="row"><ShieldCheck size={16} />Secure payment by Razorpay · cancel anytime</li>
+            <li className="row"><CheckCircle2 size={16} />Remaining trial/paid days are not lost — billing starts after them</li>
+          </ul>
+          <button className="btn primary lg block" disabled={!!busy || status === "suspended"} onClick={() => subscribe(plan)}>
+            <CreditCard size={20} />{busy ? "Opening…" : `Start AutoPay · ${PLANS[plan].price}/${PLANS[plan].per}`}
+          </button>
+        </div>
+      ) : (
+        <p className="banner info">Online payment will be available soon. Please contact the {PORTAL_NAME} team to renew your plan.</p>
+      )}
 
       <div className="card pad">
         <h2 className="h3" style={{ marginBottom: 8 }}>Payments</h2>
@@ -114,3 +136,4 @@ export default function BillingTab({ store, reloadStore }: StoreProps) {
     </section>
   );
 }
+

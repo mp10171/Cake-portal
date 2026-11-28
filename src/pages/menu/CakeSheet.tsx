@@ -1,28 +1,34 @@
 import { useEffect, useRef, useState } from "react";
-import { CakeSlice, MessageCircle, Minus, Phone, Plus } from "lucide-react";
+import { CakeSlice, Check, MessageCircle, Minus, Phone, Plus, Share2, ShoppingBag } from "lucide-react";
 import Sheet from "../../components/Sheet";
 import EggTag from "../../components/EggTag";
 import CakeBadge from "../../components/CakeBadge";
-import { mediaUrl } from "../../config";
+import { cakeUrl, mediaUrl } from "../../config";
 import { clampWeight, estimateTotal, formatINR, formatKg, todayISO } from "../../lib/format";
 import { logInquiry, logView } from "../../lib/publicApi";
 import type { PublicCake, PublicStore } from "../../lib/types";
+import type { BasketItem } from "../../lib/basket";
 import { cakeInquiryText, waLink } from "../../lib/whatsapp";
 
-export default function CakeSheet({ store, cake, onClose }: { store: PublicStore; cake: PublicCake; onClose: () => void }) {
+export default function CakeSheet({ store, cake, onClose, onAdd }: {
+  store: PublicStore; cake: PublicCake; onClose: () => void; onAdd: (item: BasketItem) => void;
+}) {
   const min = Number(cake.min_weight_kg) || 0.5;
   const [kg, setKg] = useState(min);
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [slide, setSlide] = useState(0);
+  const [shared, setShared] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
   const photos = cake.photos.slice(0, 5);
+  const link = cakeUrl(store.slug, cake.id);
 
   useEffect(() => { logView(store.id, cake.id); }, [store.id, cake.id]);
 
   const total = estimateTotal(cake.price_per_kg, kg);
-  const text = cakeInquiryText(store, cake, { kg, message, neededOn: date, name });
+  // The link shows the cake photo as a preview inside the shop's WhatsApp chat
+  const text = cakeInquiryText(store, cake, { kg, message, neededOn: date, name, cakeLink: link });
   const href = store.whatsapp ? waLink(store.whatsapp, text) : undefined;
 
   const onScroll = () => {
@@ -31,14 +37,34 @@ export default function CakeSheet({ store, cake, onClose }: { store: PublicStore
   };
   const goTo = (i: number) => galleryRef.current?.scrollTo({ left: i * galleryRef.current.clientWidth, behavior: "smooth" });
 
-  const footer = href ? (
-    <a className="btn wa lg block" href={href} target="_blank" rel="noopener noreferrer"
-       onClick={() => logInquiry(store.id, "cake", { cakeId: cake.id, kg, total, neededOn: date })}>
-      <MessageCircle size={22} /> Send inquiry on WhatsApp
-    </a>
-  ) : store.phone ? (
-    <a className="btn primary lg block" href={`tel:${store.phone.replace(/[^\d+]/g, "")}`}><Phone size={20} /> Call to order</a>
-  ) : null;
+  async function share() {
+    const data = { title: cake.name, text: `${cake.name} – ${formatINR(cake.price_per_kg)}/kg at ${store.name}`, url: link };
+    try {
+      if (navigator.share) await navigator.share(data);
+      else { await navigator.clipboard.writeText(link); setShared(true); setTimeout(() => setShared(false), 2000); }
+    } catch { /* cancelled */ }
+  }
+
+  const add = () => onAdd({
+    key: `${cake.id}-${Date.now()}`, cakeId: cake.id, name: cake.name, flavour: cake.flavour,
+    isEggless: cake.is_eggless, pricePerKg: cake.price_per_kg, kg, message,
+  });
+
+  const footer = (
+    <div className="stack tight">
+      {href ? (
+        <div className="grid-2" style={{ gridTemplateColumns: "auto 1fr" }}>
+          <button className="btn lg" onClick={add} aria-label="Add to inquiry list"><ShoppingBag size={20} /><span className="hide-xs">Add to list</span></button>
+          <a className="btn wa lg block" href={href} target="_blank" rel="noopener noreferrer"
+             onClick={() => logInquiry(store.id, "cake", { cakeId: cake.id, kg, total, neededOn: date })}>
+            <MessageCircle size={22} />Send inquiry on WhatsApp
+          </a>
+        </div>
+      ) : store.phone ? (
+        <a className="btn primary lg block" href={`tel:${store.phone.replace(/[^\d+]/g, "")}`}><Phone size={20} /> Call to order</a>
+      ) : null}
+    </div>
+  );
 
   return (
     <Sheet onClose={onClose} label={cake.name} footer={footer}>
@@ -57,14 +83,17 @@ export default function CakeSheet({ store, cake, onClose }: { store: PublicStore
       )}
 
       <div className="sheet-body stack">
-        <div className="stack tight">
-          <h2 className="h2">{cake.name}</h2>
-          <div className="row wrap">
-            <CakeBadge badge={cake.badge} />
-            {cake.flavour && <span className="tag neutral">{cake.flavour}</span>}
-            <EggTag eggless={cake.is_eggless} />
-            <span className="tag neutral">Min {formatKg(min)} kg</span>
+        <div className="row" style={{ alignItems: "flex-start" }}>
+          <div className="stack tight" style={{ flex: 1, minWidth: 0 }}>
+            <h2 className="h2">{cake.name}</h2>
+            <div className="row wrap">
+              <CakeBadge badge={cake.badge} />
+              {cake.flavour && <span className="tag neutral">{cake.flavour}</span>}
+              <EggTag eggless={cake.is_eggless} />
+              <span className="tag neutral">Min {formatKg(min)} kg</span>
+            </div>
           </div>
+          <button className="btn icon-btn" onClick={share} aria-label="Share this cake">{shared ? <Check size={20} /> : <Share2 size={20} />}</button>
         </div>
         {cake.description && <p className="muted" style={{ whiteSpace: "pre-line" }}>{cake.description}</p>}
 
@@ -95,7 +124,7 @@ export default function CakeSheet({ store, cake, onClose }: { store: PublicStore
           </label>
         </div>
         {store.order_note && <p className="small muted">{store.order_note}</p>}
-        <p className="xs muted">Final price is confirmed by the shop on WhatsApp.</p>
+        <p className="xs muted">The cake photo goes with your WhatsApp message. Ordering more than one cake? Tap <strong>Add to list</strong>. Final price is confirmed by the shop on WhatsApp.</p>
       </div>
     </Sheet>
   );

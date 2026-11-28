@@ -179,6 +179,15 @@ begin
   assert (public.get_public_menu('test-a') -> 'store' ->> 'all_eggless')::boolean, 'flag on public menu';
 end $$;
 
+-- delivery settings + cover photo on the public menu
+update public.stores set delivery_available = true, delivery_note = 'Free delivery within 5 km', cover_path = 'x/cover.jpg' where slug = 'test-a';
+do $$
+begin
+  assert (public.get_public_menu('test-a') -> 'store' ->> 'delivery_available')::boolean, 'delivery flag on menu';
+  assert (public.get_public_menu('test-a') -> 'store' ->> 'cover_path') = 'x/cover.jpg', 'cover on menu';
+  assert (public.get_public_menu('test-a') -> 'store' -> 'upi_id') is null, 'no customer payment fields';
+end $$;
+
 -- badge appears on the public menu
 set local role anon;
 do $$

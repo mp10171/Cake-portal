@@ -20,8 +20,8 @@ function usePath(): string {
 export default function App() {
   const path = usePath().replace(/\/+$/, "") || "/";
 
-  const menu = path.match(/^\/s\/([a-z0-9-]+)$/i);
-  if (menu) return <MenuPage slug={menu[1].toLowerCase()} />;
+  const menu = path.match(/^\/s\/([a-z0-9-]+)(?:\/c\/([0-9a-f-]{36}))?$/i);
+  if (menu) return <MenuPage slug={menu[1].toLowerCase()} cakeId={menu[2]?.toLowerCase()} />;
 
   if (path === "/admin" || path.startsWith("/admin/"))
     return (

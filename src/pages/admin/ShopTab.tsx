@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ImagePlus, KeyRound, Lock, Save } from "lucide-react";
+import { Bike, ImagePlus, KeyRound, Lock, Save, Trash2 } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
 import { compressImage } from "../../lib/image";
@@ -16,6 +16,8 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
     tagline: store.tagline ?? "", order_note: store.order_note ?? "", offer_banner: store.offer_banner ?? "",
   });
   const [allEggless, setAllEggless] = useState(!!store.all_eggless);
+  const [delivery, setDelivery] = useState(!!store.delivery_available);
+  const [deliveryNote, setDeliveryNote] = useState(store.delivery_note ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -33,11 +35,39 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
       maps_url: nul(f.maps_url), phone: nul(f.phone), whatsapp: wa || null, hours: nul(f.hours),
       tagline: nul(f.tagline), order_note: nul(f.order_note), offer_banner: nul(f.offer_banner),
       all_eggless: allEggless,
+      delivery_available: delivery, delivery_note: deliveryNote.trim() || null,
     }).eq("id", store.id);
     setBusy(false);
     if (error) return setErr(errMsg(error));
     toast("Shop details saved");
     await reloadStore();
+  }
+
+  async function uploadCover(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const blob = await compressImage(file, 1600, 0.82);
+      const path = `${store.id}/cover-${uid()}.jpg`;
+      await uploadMedia(path, blob);
+      const { error } = await supabase.from("stores").update({ cover_path: path }).eq("id", store.id);
+      if (error) throw error;
+      await removeMedia([store.cover_path]);
+      await reloadStore();
+      toast("Cover photo updated");
+    } catch (e) {
+      toast(errMsg(e), "err");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeCover() {
+    setBusy(true);
+    const { error } = await supabase.from("stores").update({ cover_path: null }).eq("id", store.id);
+    if (!error) { await removeMedia([store.cover_path]); await reloadStore(); toast("Cover photo removed"); }
+    else toast(errMsg(error), "err");
+    setBusy(false);
   }
 
   async function uploadLogo(file?: File) {
@@ -81,6 +111,23 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
         </label>
       </div>
 
+      <div className="card pad stack">
+        <div className="row between wrap">
+          <div className="li-main" style={{ minWidth: 160 }}>
+            <strong>Cover photo</strong>
+            <span className="small muted">Big banner at the top of your menu — your shop front or your best cakes (wide photo).</span>
+          </div>
+          <div className="row">
+            {store.cover_path && <button className="btn icon-btn ghost danger" onClick={removeCover} disabled={busy} aria-label="Remove cover photo"><Trash2 size={18} /></button>}
+            <label className="btn">
+              <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { void uploadCover(e.target.files?.[0]); e.target.value = ""; }} />
+              <ImagePlus size={18} />{store.cover_path ? "Change cover" : "Upload cover"}
+            </label>
+          </div>
+        </div>
+        {store.cover_path && <img src={mediaUrl(store.cover_path)} alt="Cover photo" style={{ borderRadius: 14, aspectRatio: "16 / 7", objectFit: "cover", width: "100%" }} />}
+      </div>
+
       <form className="card pad-lg stack" onSubmit={save}>
         <h2 className="h3">Shown on your menu</h2>
         {text("name", "Shop name *", { required: true, maxLength: 80 })}
@@ -105,6 +152,18 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
           </span>
           <span className="switch"><input type="checkbox" checked={allEggless} onChange={(e) => setAllEggless(e.target.checked)} /><span /></span>
         </label>
+        <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between" }}>
+          <span className="stack" style={{ gap: 0 }}>
+            <span className="row"><Bike size={18} />We do home delivery</span>
+            <span className="hint">Customers can choose “Home delivery” and enter their address in the inquiry.</span>
+          </span>
+          <span className="switch"><input type="checkbox" checked={delivery} onChange={(e) => setDelivery(e.target.checked)} /><span /></span>
+        </label>
+        {delivery && (
+          <label className="field"><span>Delivery note (optional)</span>
+            <input className="input" maxLength={200} value={deliveryNote} onChange={(e) => setDeliveryNote(e.target.value)} placeholder="e.g. Free delivery within 5 km, ₹50 beyond" />
+          </label>
+        )}
         {text("hours", "Opening hours", { maxLength: 120, placeholder: "10 AM – 10 PM, all days" })}
         {text("tagline", "Tagline", { maxLength: 140, placeholder: "Fresh cakes, baked every morning" })}
         <label className="field"><span>Order note</span>

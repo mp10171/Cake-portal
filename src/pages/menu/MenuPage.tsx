@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CakeSlice, Clock, Leaf, MapPin, Phone, Search, SearchX, Sparkles, WifiOff, Info } from "lucide-react";
+import { Bike, CakeSlice, Clock, Info, Leaf, MapPin, MessageCircle, Phone, Search, SearchX, ShoppingBag, Sparkles, Store as StoreIcon, WifiOff } from "lucide-react";
 import { fetchMenu, logView, readCachedMenu, writeCachedMenu } from "../../lib/publicApi";
 import type { PublicCake, PublicMenu, PublicStore } from "../../lib/types";
 import { mediaUrl, PORTAL_NAME } from "../../config";
@@ -10,11 +10,14 @@ import { VegMark } from "../../components/EggTag";
 import CakeBadge from "../../components/CakeBadge";
 import CakeSheet from "./CakeSheet";
 import SpecialOrder from "./SpecialOrder";
+import BasketSheet from "./BasketSheet";
+import { basketTotal, loadBasket, saveBasket, type BasketItem } from "../../lib/basket";
+import { waLink } from "../../lib/whatsapp";
 
 type EggFilter = "all" | "eggless" | "egg";
 type Sort = "featured" | "price_asc" | "price_desc";
 
-export default function MenuPage({ slug }: { slug: string }) {
+export default function MenuPage({ slug, cakeId }: { slug: string; cakeId?: string }) {
   const [menu, setMenu] = useState<PublicMenu | null | undefined>(() => readCachedMenu(slug) ?? undefined);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +50,7 @@ export default function MenuPage({ slug }: { slug: string }) {
   }
   if (menu === null) return <NotFound message="This menu doesn’t exist" />;
   if (!menu.available) return <Unavailable store={menu.store} />;
-  return <Menu menu={menu} />;
+  return <Menu menu={menu} initialCakeId={cakeId} />;
 }
 
 function MenuSkeleton() {
@@ -108,38 +111,58 @@ function Logo({ name, path }: { name: string; path: string | null }) {
 
 function Header({ store }: { store: PublicStore }) {
   const tel = store.phone?.replace(/[^\d+]/g, "");
+  const cover = mediaUrl(store.cover_path);
   return (
-    <header className="container menu-hero reveal">
-      <div className="store-id">
-        <Logo name={store.name} path={store.logo_path} />
-        <div style={{ minWidth: 0 }}>
-          <h1 className="store-name">{store.name}</h1>
-          {(store.branch || store.city) && <div className="store-sub">{[store.branch, store.city].filter(Boolean).join(", ")}</div>}
-          {store.tagline && <div className="small muted">{store.tagline}</div>}
-          {store.all_eggless && <span className="tag veg" style={{ marginTop: 6, fontSize: 14, padding: "4px 12px" }}><Leaf size={14} />100% Eggless · <span lang="gu">ઈંડા વગર</span></span>}
+    <header className="reveal">
+      {cover && (
+        <div className="cover">
+          <img src={cover} alt="" width={1200} height={500} fetchPriority="high" />
         </div>
-      </div>
-      {store.address && (
-        <p className="address-line"><MapPin size={18} /><span>{store.address}</span></p>
       )}
-      <div className="info-pills">
-        {store.maps_url && <a className="info-pill" href={store.maps_url} target="_blank" rel="noopener noreferrer"><MapPin size={18} /><span>Directions</span></a>}
-        {tel && <a className="info-pill" href={`tel:${tel}`}><Phone size={18} /><span>{store.phone}</span></a>}
-        {store.hours && <span className="info-pill"><Clock size={18} /><span>{store.hours}</span></span>}
+      <div className={`container menu-hero${cover ? " has-cover" : ""}`}>
+        <div className="store-id">
+          <Logo name={store.name} path={store.logo_path} />
+          <div style={{ minWidth: 0 }}>
+            <h1 className="store-name">{store.name}</h1>
+            {(store.branch || store.city) && <div className="store-sub">{[store.branch, store.city].filter(Boolean).join(", ")}</div>}
+            {store.tagline && <div className="small muted">{store.tagline}</div>}
+          </div>
+        </div>
+        <div className="trust-row" aria-label="About this shop">
+          {store.all_eggless && <span className="trust veg"><Leaf size={16} />100% Eggless · <span lang="gu">ઈંડા વગર</span></span>}
+          <span className="trust"><MessageCircle size={16} />Order on WhatsApp</span>
+          <span className="trust"><StoreIcon size={16} />Pickup</span>
+          {store.delivery_available && <span className="trust"><Bike size={16} />Home delivery</span>}
+        </div>
+        {store.address && (
+          <p className="address-line"><MapPin size={18} /><span>{store.address}</span></p>
+        )}
+        <div className="info-pills">
+          {store.maps_url && <a className="info-pill" href={store.maps_url} target="_blank" rel="noopener noreferrer"><MapPin size={18} /><span>Directions</span></a>}
+          {tel && <a className="info-pill" href={`tel:${tel}`}><Phone size={18} /><span>{store.phone}</span></a>}
+          {store.hours && <span className="info-pill"><Clock size={18} /><span>{store.hours}</span></span>}
+        </div>
+        {store.offer_banner && <div className="offer" role="note"><Sparkles size={20} />{store.offer_banner}</div>}
+        {store.order_note && <div className="banner info small" style={{ marginTop: 12 }}><Info size={18} /><span>{store.order_note}</span></div>}
+        {store.delivery_available && store.delivery_note && <div className="banner butter small" style={{ marginTop: 8 }}><Bike size={18} /><span>{store.delivery_note}</span></div>}
       </div>
-      {store.offer_banner && <div className="offer" role="note"><Sparkles size={20} />{store.offer_banner}</div>}
-      {store.order_note && <div className="banner info small" style={{ marginTop: 12 }}><Info size={18} /><span>{store.order_note}</span></div>}
     </header>
   );
 }
 
-function Menu({ menu }: { menu: Extract<PublicMenu, { available: true }> }) {
+function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: true }>; initialCakeId?: string }) {
   const { store, categories, cakes } = menu;
+  const [basket, setBasket] = useState<BasketItem[]>(() => loadBasket(store.slug));
+  const [basketOpen, setBasketOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => { saveBasket(store.slug, basket); }, [store.slug, basket]);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 2500); return () => clearTimeout(t); }, [notice]);
+  const addToBasket = (item: BasketItem) => { setBasket((b) => [...b, item]); setNotice(`Added “${item.name}” to your list`); };
   const [cat, setCat] = useState<string>("all");
   const [q, setQ] = useState("");
   const [egg, setEgg] = useState<EggFilter>("all");
   const [sort, setSort] = useState<Sort>("featured");
-  const [open, setOpen] = useState<PublicCake | null>(null);
+  const [open, setOpen] = useState<PublicCake | null>(() => (initialCakeId ? cakes.find((c) => c.id === initialCakeId) ?? null : null));
 
   const usedCats = useMemo(() => {
     const used = new Set(cakes.map((c) => c.category_id));
@@ -161,6 +184,10 @@ function Menu({ menu }: { menu: Extract<PublicMenu, { available: true }> }) {
   }, [cakes, cat, q, egg, sort]);
 
   const filtered = q || egg !== "all" || cat !== "all";
+  const favourites = useMemo(() => cakes.filter((c) => c.badge || c.is_featured).slice(0, 10), [cakes]);
+  const showFavs = !filtered && favourites.length >= 2;
+  const total = basketTotal(basket);
+  const hello = store.whatsapp ? waLink(store.whatsapp, `Hi ${store.name}${store.branch ? ` (${store.branch})` : ""}, I have a cake inquiry.`) : null;
   const reset = () => { setQ(""); setEgg("all"); setCat("all"); };
 
   return (
@@ -201,6 +228,27 @@ function Menu({ menu }: { menu: Extract<PublicMenu, { available: true }> }) {
           </label>
         </div>
 
+        {showFavs && (
+          <section aria-labelledby="fav-h" style={{ marginBottom: 20 }}>
+            <h2 id="fav-h" className="h3" style={{ marginBottom: 10 }}>⭐ Customer favourites</h2>
+            <ul className="fav-row">
+              {favourites.map((c) => {
+                const ph = c.photos[0];
+                const src = mediaUrl(ph?.thumb ?? ph?.path);
+                return (
+                  <li key={c.id}>
+                    <button className="fav-card" onClick={() => setOpen(c)} aria-label={`${c.name}, ${formatINR(c.price_per_kg)} per kg`}>
+                      {src ? <img src={src} alt="" width={320} height={320} loading="lazy" decoding="async" /> : <div className="ph-fallback"><CakeSlice size={32} /></div>}
+                      <span className="fav-body"><span className="fav-name">{c.name}</span><span className="fav-price">{formatINR(c.price_per_kg)}/kg</span></span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        {showFavs && <h2 className="h3" style={{ marginBottom: 10 }}>All cakes</h2>}
         {list.length === 0 ? (
           cakes.length === 0 ? (
             <EmptyState icon={<CakeSlice size={30} />} title="Menu coming soon" text="This shop is adding its cakes. You can still send a special order below." />
@@ -219,9 +267,26 @@ function Menu({ menu }: { menu: Extract<PublicMenu, { available: true }> }) {
         <SpecialOrder store={store} />
       </main>
 
-      <footer className="footer-mini">Powered by <strong>{PORTAL_NAME}</strong></footer>
+      <footer className="footer-mini" style={{ paddingBottom: 120 }}>Powered by <strong>{PORTAL_NAME}</strong></footer>
 
-      {open && <CakeSheet store={store} cake={open} onClose={() => setOpen(null)} />}
+      <div className="float-bar" role="region" aria-label={basket.length ? "Your inquiry list" : "Contact the shop"}>
+        {basket.length ? (
+          <button className="btn primary lg float-main" onClick={() => setBasketOpen(true)}>
+            <ShoppingBag size={20} />
+            <span>{basket.length} cake{basket.length > 1 ? "s" : ""} · ≈ {formatINR(total)}</span>
+            <span className="float-cta">Review & send</span>
+          </button>
+        ) : (
+          <>
+            {hello && <a className="btn wa float-main" href={hello} target="_blank" rel="noopener noreferrer"><MessageCircle size={20} />Chat on WhatsApp</a>}
+            {store.phone && <a className="btn icon-btn float-call" href={`tel:${store.phone.replace(/[^\d+]/g, "")}`} aria-label="Call the shop"><Phone size={20} /></a>}
+          </>
+        )}
+      </div>
+      {notice && <div className="toast-wrap" role="status" style={{ bottom: 96 }}><div className="toast">{notice}</div></div>}
+
+      {open && <CakeSheet store={store} cake={open} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
+      {basketOpen && <BasketSheet store={store} items={basket} onChange={setBasket} onClose={() => setBasketOpen(false)} onSent={() => { setBasket([]); setBasketOpen(false); setNotice("Inquiry opened in WhatsApp — list cleared"); }} />}
     </>
   );
 }

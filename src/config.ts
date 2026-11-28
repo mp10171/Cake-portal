@@ -20,9 +20,9 @@ export const MEDIA_BUCKET = "store-media";
 export const GRACE_DAYS = 7;
 
 export const PLANS = {
-  basic_monthly: { label: "Basic", price: "₹499", per: "month", photos: 3, features: ["Unlimited cakes & categories", "3 photos per cake", "QR code + A5 table standee", "WhatsApp inquiries", "7-day stats"] },
-  basic_yearly: { label: "Basic yearly", price: "₹4,999", per: "year", photos: 3, features: ["Everything in Basic", "2 months free", "One payment a year"] },
-  pro_monthly: { label: "Pro", price: "₹999", per: "month", photos: 5, features: ["Everything in Basic", "5 photos per cake", "Festival offer banner", "Analytics up to 90 days", "Top inquired cakes"] },
+  basic_monthly: { label: "Basic", amount: 499, days: 30, price: "₹499", per: "month", photos: 3, features: ["Unlimited cakes & categories", "3 photos per cake", "QR code + A5 table standee", "WhatsApp inquiries", "7-day stats"] },
+  basic_yearly: { label: "Basic yearly", amount: 4999, days: 365, price: "₹4,999", per: "year", photos: 3, features: ["Everything in Basic", "2 months free", "One payment a year"] },
+  pro_monthly: { label: "Pro", amount: 999, days: 30, price: "₹999", per: "month", photos: 5, features: ["Everything in Basic", "5 photos per cake", "Festival offer banner", "Analytics up to 90 days", "Top inquired cakes"] },
 } as const;
 export type PlanCode = keyof typeof PLANS;
 
@@ -33,4 +33,9 @@ export function mediaUrl(path?: string | null): string | undefined {
 
 export function storeUrl(slug: string): string {
   return `${SITE_URL}/s/${slug}`;
+}
+
+/** Shareable cake link — shows the cake photo as a preview in WhatsApp. */
+export function cakeUrl(slug: string, cakeId: string): string {
+  return `${SITE_URL}/s/${slug}/c/${cakeId}`;
 }

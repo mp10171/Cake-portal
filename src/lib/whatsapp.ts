@@ -1,4 +1,5 @@
 import { formatDate, formatINR, formatKg, estimateTotal } from "./format";
+import type { BasketItem } from "./basket";
 
 interface StoreLike { name: string; branch?: string | null; whatsapp?: string | null }
 interface CakeLike { name: string; flavour?: string | null; is_eggless: boolean; price_per_kg: number }
@@ -10,7 +11,7 @@ function storeTitle(store: StoreLike): string {
 export function cakeInquiryText(
   store: StoreLike,
   cake: CakeLike,
-  opts: { kg: number; message?: string; neededOn?: string; name?: string },
+  opts: { kg: number; message?: string; neededOn?: string; name?: string; cakeLink?: string; extra?: string[] },
 ): string {
   const egg = cake.is_eggless ? "Eggless" : "With egg";
   const details = cake.flavour ? `${cake.flavour}, ${egg}` : egg;
@@ -23,7 +24,37 @@ export function cakeInquiryText(
     `Message on cake: ${opts.message?.trim() || "-"}`,
     `Needed on: ${opts.neededOn ? formatDate(opts.neededOn) : "-"}`,
     `Name: ${opts.name?.trim() || "-"}`,
+    ...(opts.extra ?? []),
+    ...(opts.cakeLink ? [`Cake photo: ${opts.cakeLink}`] : []),
   ].join("\n");
+}
+
+export interface OrderDetails {
+  mode: "pickup" | "delivery";
+  address?: string;
+  neededOn?: string;
+  time?: string;
+  name?: string;
+}
+
+/** One WhatsApp message for several cakes (inquiry basket). */
+export function basketInquiryText(store: StoreLike, items: BasketItem[], d: OrderDetails, linkFor: (cakeId: string) => string): string {
+  const lines = [`*Cake inquiry – ${storeTitle(store)}*`, ""];
+  let total = 0;
+  items.forEach((i, n) => {
+    const egg = i.isEggless ? "Eggless" : "With egg";
+    const sub = estimateTotal(i.pricePerKg, i.kg);
+    total += sub;
+    lines.push(`*${n + 1}) ${i.name}* (${i.flavour ? `${i.flavour}, ` : ""}${egg})`);
+    lines.push(`   ${formatKg(i.kg)} kg × ${formatINR(i.pricePerKg)}/kg ≈ ${formatINR(sub)}`);
+    if (i.message.trim()) lines.push(`   Message on cake: ${i.message.trim()}`);
+    lines.push(`   Photo: ${linkFor(i.cakeId)}`);
+  });
+  lines.push("", `*Approx total: ${formatINR(total)}*`);
+  lines.push(`${d.mode === "delivery" ? "Delivery" : "Pickup from shop"}${d.mode === "delivery" && d.address?.trim() ? `: ${d.address.trim()}` : ""}`);
+  lines.push(`Needed on: ${[d.neededOn ? formatDate(d.neededOn) : "", d.time ?? ""].filter(Boolean).join(", ") || "-"}`);
+  lines.push(`Name: ${d.name?.trim() || "-"}`);
+  return lines.join("\n");
 }
 
 export function specialInquiryText(
