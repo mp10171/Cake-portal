@@ -14,6 +14,8 @@ export const SITE_URL: string = (
 export const SUPABASE_URL: string = (env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 export const SUPABASE_ANON_KEY: string = env.VITE_SUPABASE_ANON_KEY || "";
 export const RAZORPAY_KEY_ID: string = env.VITE_RAZORPAY_KEY_ID || "";
+/** Show the "AutoPay" (Razorpay Subscriptions) option — needs plan IDs configured on the server. */
+export const RAZORPAY_AUTOPAY: boolean = env.VITE_RAZORPAY_AUTOPAY === "true";
 export const SUPPORT_WHATSAPP: string = env.VITE_SUPPORT_WHATSAPP || "";
 export const MEDIA_BUCKET = "store-media";
 

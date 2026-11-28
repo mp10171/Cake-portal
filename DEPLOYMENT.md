@@ -88,6 +88,18 @@ Never put the `service_role` key in the frontend. Edge Functions receive it auto
    - **Secret:** a long random string. This becomes `RAZORPAY_WEBHOOK_SECRET`.
    - **Events:** `subscription.authenticated`, `subscription.activated`, `subscription.charged`, `subscription.pending`, `subscription.halted`, `subscription.cancelled`, `subscription.completed`, `subscription.updated`, `payment.failed`
 
+### 2.0 One-time plan payments (Standard Checkout) — works without Razorpay Subscriptions
+Shop owners choose a plan and click **Pay** (UPI, card, net banking, wallet):
+1. `razorpay-create-order` creates the order. The amount comes from `_shared/plans.ts`, never from the browser.
+2. Razorpay Checkout opens.
+3. `razorpay-verify-payment` checks `HMAC-SHA256(order_id|payment_id, KEY_SECRET)`. Only on a match does it record the payment and extend the plan, once, through `apply_plan_payment`.
+
+Setup:
+- Edge Function secrets: `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`.
+- `.env.production`: `VITE_RAZORPAY_KEY_ID` (public).
+
+Add the webhook events `payment.captured` and `order.paid`. They make sure a payment is still applied if the customer closes the browser before verification runs.
+
 ### 2.1 Deploy the Edge Functions
 1. Copy the env template:
    ```bash
@@ -106,7 +118,14 @@ Never put the `service_role` key in the frontend. Edge Functions receive it auto
    ```bash
    supabase functions deploy razorpay-webhook --no-verify-jwt
    ```
-6. Deploy the store account functions (super admin only):
+6. Deploy the one-time payment functions:
+   ```bash
+   supabase functions deploy razorpay-create-order
+   ```
+   ```bash
+   supabase functions deploy razorpay-verify-payment
+   ```
+7. Deploy the store account functions (super admin only):
    ```bash
    supabase functions deploy create-store
    ```

@@ -17,3 +17,9 @@ verify_jwt = true
 [functions.special-photo]
 # Called by customers (no login); the function enforces its own limits.
 verify_jwt = false
+
+[functions.razorpay-create-order]
+verify_jwt = true
+
+[functions.razorpay-verify-payment]
+verify_jwt = true

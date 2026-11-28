@@ -2,9 +2,11 @@
 // Configure in Razorpay Dashboard → Settings → Webhooks with events:
 //   subscription.authenticated, subscription.activated, subscription.charged,
 //   subscription.pending, subscription.halted, subscription.cancelled,
-//   subscription.completed, subscription.updated, payment.failed
+//   subscription.completed, subscription.updated, payment.failed,
+//   payment.captured, order.paid (one-time plan payments)
 import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 import { planCodeForId } from "../_shared/plans.ts";
+import { processPlanPayment } from "../_shared/razorpay.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -92,6 +94,16 @@ Deno.serve(async (req) => {
       }
       // halted / cancelled / completed: nothing to do — the store simply expires at paid_until
       // and the menu goes offline after the 7-day grace period.
+    }
+
+    // One-time plan payment (Standard Checkout order): same idempotent path as verify-payment
+    if (!sub && pay?.order_id && (event === "payment.captured" || event === "order.paid")) {
+      try {
+        await processPlanPayment(db, pay.order_id, pay.id);
+        return new Response("ok", { status: 200 });
+      } catch (e) {
+        if ((e as Error).message !== "This order is not a plan payment") throw e;
+      }
     }
 
     if (pay && storeId) {

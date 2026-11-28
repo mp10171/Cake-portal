@@ -240,5 +240,28 @@ begin
 end $$;
 reset role;
 
+-- one-time plan payment: applied exactly once, owners/anon cannot call it
+insert into public.payments (store_id, razorpay_payment_id, razorpay_order_id, amount_paise, status, plan)
+values ('10000000-0000-0000-0000-00000000000b', 'pay_TEST1', 'order_TEST1', 49900, 'captured', 'basic_monthly');
+do $$
+declare before timestamptz; after1 timestamptz; after2 timestamptz;
+begin
+  select paid_until into before from public.stores where slug = 'test-b';
+  perform public.apply_plan_payment('pay_TEST1', '10000000-0000-0000-0000-00000000000b', 'basic_monthly', 30);
+  select paid_until into after1 from public.stores where slug = 'test-b';
+  perform public.apply_plan_payment('pay_TEST1', '10000000-0000-0000-0000-00000000000b', 'basic_monthly', 30);
+  select paid_until into after2 from public.stores where slug = 'test-b';
+  assert after1 > now() + interval '29 days', 'expired store extended from today';
+  assert after2 = after1, 'second apply is a no-op';
+  assert (select status from public.stores where slug = 'test-b') = 'active', 'store active after payment';
+end $$;
+set local role authenticated;
+do $$
+begin
+  perform public.apply_plan_payment('pay_X', '10000000-0000-0000-0000-00000000000b', 'pro_monthly', 3650);
+  assert false, 'authenticated users must not call apply_plan_payment';
+exception when insufficient_privilege then null; end $$;
+reset role;
+
 select 'ALL RLS TESTS PASSED' as result;
 rollback;
