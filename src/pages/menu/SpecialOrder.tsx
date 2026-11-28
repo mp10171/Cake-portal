@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PhoneIcon, WhatsAppIcon } from "../../components/Icons";
+import { MessageCircle, Phone, Wand2 } from "lucide-react";
 import { todayISO } from "../../lib/format";
 import { logInquiry } from "../../lib/publicApi";
 import type { PublicStore } from "../../lib/types";
@@ -22,10 +22,13 @@ export default function SpecialOrder({ store }: { store: PublicStore }) {
   });
 
   return (
-    <section aria-labelledby="special-h" className="card pad stack" style={{ marginTop: 24 }}>
-      <div>
-        <h2 id="special-h" className="section-title" style={{ margin: 0 }}>Special order cake</h2>
-        <p className="muted small" style={{ margin: "4px 0 0" }}>Custom design, theme or tiered cake? Tell us your idea. <span lang="gu">તમારી ડિઝાઇન કહો.</span></p>
+    <section aria-labelledby="special-h" className="card pad-lg stack" style={{ marginTop: 32, background: "linear-gradient(160deg, var(--surface), var(--butter-soft))" }}>
+      <div className="row" style={{ alignItems: "flex-start", gap: 14 }}>
+        <span className="tile" style={{ padding: 0 }}><span className="brand-mark" style={{ background: "var(--butter)", color: "var(--butter-ink)", boxShadow: "none" }}><Wand2 size={22} /></span></span>
+        <div className="stack tight">
+          <h2 id="special-h" className="section-title">Special order cake</h2>
+          <p className="muted small">Custom design, theme or tiered cake? Tell us your idea. <span lang="gu">તમારી ડિઝાઇન કહો.</span></p>
+        </div>
       </div>
       <div className="grid-2 collapse">
         <label className="field"><span>Your name</span>
@@ -53,14 +56,13 @@ export default function SpecialOrder({ store }: { store: PublicStore }) {
       <label className="field"><span>Design idea</span>
         <textarea className="input" value={design} maxLength={500} onChange={(e) => setDesign(e.target.value)} placeholder="Theme, colours, photo, number of tiers… You can send a reference photo on WhatsApp." />
       </label>
-      {store.order_note && <p className="banner info small" style={{ margin: 0 }}>{store.order_note}</p>}
       {store.whatsapp ? (
-        <a className="btn wa block" href={waLink(store.whatsapp, text)} target="_blank" rel="noopener noreferrer"
+        <a className="btn wa lg block" href={waLink(store.whatsapp, text)} target="_blank" rel="noopener noreferrer"
            onClick={() => logInquiry(store.id, "special", { kg: kgNum, neededOn: date })}>
-          <WhatsAppIcon /> Send special order on WhatsApp
+          <MessageCircle size={22} /> Send special order on WhatsApp
         </a>
       ) : store.phone ? (
-        <a className="btn primary block" href={`tel:${store.phone.replace(/[^\d+]/g, "")}`}><PhoneIcon /> Call the shop</a>
+        <a className="btn primary lg block" href={`tel:${store.phone.replace(/[^\d+]/g, "")}`}><Phone size={20} /> Call the shop</a>
       ) : null}
     </section>
   );

@@ -554,33 +554,6 @@ begin
   );
 end $$;
 
--- Link the signed-in user to stores whose owner email/phone match, return their stores
-create or replace function public.claim_store()
-returns setof public.stores language plpgsql volatile security definer set search_path = public as $$
-declare
-  v_uid   uuid := auth.uid();
-  v_email text := nullif(lower(auth.jwt() ->> 'email'), '');
-  v_phone text := public.normalize_in_phone(auth.jwt() ->> 'phone');
-begin
-  if v_uid is null then
-    raise exception 'Not signed in' using errcode = '42501';
-  end if;
-
-  insert into public.store_members (store_id, user_id)
-  select s.id, v_uid from public.stores s
-  where (v_email is not null and s.owner_email = v_email)
-     or (v_phone is not null and s.owner_phone = v_phone)
-  on conflict do nothing;
-
-  update public.stores set last_active_at = now()
-  where id in (select store_id from public.store_members where user_id = v_uid);
-
-  return query
-    select s.* from public.stores s
-    join public.store_members m on m.store_id = s.id
-    where m.user_id = v_uid
-    order by s.name, s.branch;
-end $$;
 
 -- Store stats. Basic: up to 7 days. Pro: up to 90 days.
 create or replace function public.store_stats(p_store uuid, p_days int default 7)
@@ -649,6 +622,7 @@ begin
 end $$;
 
 -- Super admin: overview of every store with usage
+drop function if exists public.superadmin_overview();
 create or replace function public.superadmin_overview()
 returns table (
   id uuid, slug text, name text, branch text, city text, owner_phone text, owner_email text,
@@ -719,12 +693,10 @@ revoke execute on function public.seed_store_template(uuid) from public, anon, a
 revoke execute on function public.superadmin_overview() from public, anon;
 revoke execute on function public.superadmin_extend(uuid, int, public.plan_code) from public, anon;
 revoke execute on function public.superadmin_set_suspended(uuid, boolean) from public, anon;
-revoke execute on function public.claim_store() from public, anon;
 revoke execute on function public.store_stats(uuid, int) from public, anon;
 grant execute on function public.get_public_menu(text) to anon, authenticated;
 grant execute on function public.log_event(uuid, text, uuid) to anon, authenticated;
 grant execute on function public.log_inquiry(uuid, text, uuid, numeric, numeric, date) to anon, authenticated;
-grant execute on function public.claim_store() to authenticated;
 grant execute on function public.store_stats(uuid, int) to authenticated;
 grant execute on function public.superadmin_overview() to authenticated;
 grant execute on function public.superadmin_extend(uuid, int, public.plan_code) to authenticated;

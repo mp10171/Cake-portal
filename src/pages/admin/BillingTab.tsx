@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { BadgeCheck, CheckCircle2, Receipt } from "lucide-react";
+import EmptyState from "../../components/EmptyState";
 import type { StoreProps } from "./AdminApp";
-import { errMsg, supabase } from "../../lib/supabase";
+import { errMsg, invokeFn, supabase } from "../../lib/supabase";
 import { PLANS, PORTAL_NAME, RAZORPAY_KEY_ID, type PlanCode } from "../../config";
 import { formatDateTime, formatINR, formatShortDate } from "../../lib/format";
 
@@ -35,19 +37,17 @@ export default function BillingTab({ store, reloadStore }: StoreProps) {
     setMsg(null);
     setBusy(plan);
     try {
-      const [{ data, error }] = await Promise.all([
-        supabase.functions.invoke("razorpay-create-subscription", { body: { store_id: store.id, plan } }),
+      const [data] = await Promise.all([
+        invokeFn<{ subscription_id: string; key_id: string; prefill?: { email?: string; contact?: string } }>("razorpay-create-subscription", { store_id: store.id, plan }),
         loadCheckout(),
       ]);
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
       const rzp = new window.Razorpay!({
         key: data.key_id || RAZORPAY_KEY_ID,
         subscription_id: data.subscription_id,
         name: PORTAL_NAME,
         description: `${PLANS[plan].label} – ${store.name}`,
         prefill: { email: data.prefill?.email, contact: data.prefill?.contact },
-        theme: { color: "#b4235a" },
+        theme: { color: "#c92e57" },
         handler: () => {
           setMsg({ kind: "ok", text: "Payment received. Your plan will update in a few seconds." });
           setTimeout(() => void reloadStore(), 4000);
@@ -68,11 +68,11 @@ export default function BillingTab({ store, reloadStore }: StoreProps) {
 
   return (
     <section className="stack">
-      <h1 style={{ fontSize: 22 }}>Plan & billing</h1>
-      <div className="card pad row wrap">
+      <div className="page-head"><h1 className="h1">Plan & billing</h1></div>
+      <div className="card pad row wrap" style={{ gap: 16 }}>
         <div className="li-main">
           <div className="small muted">Current plan</div>
-          <strong>{PLANS[store.plan].label}</strong> <span className={`status ${status}`}>{status}</span>
+          <div className="row"><strong className="h3">{PLANS[store.plan].label}</strong><span className={`status ${status}`}>{status}</span></div>
         </div>
         <div>
           <div className="small muted">{status === "trial" ? "Trial ends" : status === "expired" ? "Expired on" : "Paid until"}</div>
@@ -86,10 +86,11 @@ export default function BillingTab({ store, reloadStore }: StoreProps) {
           const p = PLANS[code];
           const current = code === store.plan && status === "active";
           return (
-            <div key={code} className={`card plan-card${code === store.plan ? " current" : ""}`}>
-              <strong>{p.label}</strong>
-              <div className="price">{p.price}<span className="muted small" style={{ fontWeight: 400 }}> / {p.per}</span></div>
-              <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
+            <div key={code} className={`card plan-card${code === store.plan ? " featured" : ""}`}>
+              {code === store.plan && <span className="tag butter ribbon"><BadgeCheck size={14} />Your plan</span>}
+              <strong className="h3">{p.label}</strong>
+              <div className="price">{p.price}<small> / {p.per}</small></div>
+              <ul>{p.features.map((f) => <li key={f}><CheckCircle2 size={18} />{f}</li>)}</ul>
               <button className={`btn block ${current ? "" : "primary"}`} disabled={!!busy || status === "suspended"} onClick={() => subscribe(code)}>
                 {busy === code ? "Opening…" : current ? "Renew / change card" : "Subscribe"}
               </button>
@@ -97,11 +98,11 @@ export default function BillingTab({ store, reloadStore }: StoreProps) {
           );
         })}
       </div>
-      <p className="small muted" style={{ margin: 0 }}>Pay with UPI AutoPay or card. Billing starts after your remaining trial/paid days. Cancel anytime by contacting support.</p>
+      <p className="small muted">Pay with UPI AutoPay or card. Billing starts after your remaining trial/paid days. Cancel anytime by contacting support.</p>
 
       <div className="card pad">
-        <h2 style={{ fontSize: 18, marginBottom: 8 }}>Payments</h2>
-        {payments.length === 0 ? <p className="muted small">No payments yet.</p> : (
+        <h2 className="h3" style={{ marginBottom: 8 }}>Payments</h2>
+        {payments.length === 0 ? <EmptyState icon={<Receipt size={26} />} title="No payments yet" text="Your Razorpay payments will appear here." /> : (
           <div className="table-wrap"><table className="data">
             <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Status</th></tr></thead>
             <tbody>{payments.map((p) => (

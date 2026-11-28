@@ -17,6 +17,11 @@ values ('10000000-0000-0000-0000-00000000000b', 'test-b', 'Store B', '9000000002
 insert into public.stores (id, slug, name, owner_email, status, paid_until)
 values ('10000000-0000-0000-0000-00000000000e', 'test-expired', 'Store E', 'e@test.local', 'active', now() - interval '8 days');
 
+-- Accounts are linked by the create-store Edge Function (service role); emulate that here.
+-- Owner B's phone matches store B, but there is no auto-claim any more: B is only linked explicitly.
+insert into public.store_members (store_id, user_id) values
+  ('10000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a1');
+
 do $$
 declare n int; j jsonb;
 begin
@@ -86,8 +91,8 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","r
 do $$
 declare n int; j jsonb; v_cake uuid;
 begin
-  select count(*) into n from public.claim_store();
-  assert n = 1, 'owner A claims exactly 1 store, got ' || n;
+  select count(*) into n from public.my_stores();
+  assert n = 1, 'owner A has exactly 1 store, got ' || n;
 
   select count(*) into n from public.stores;
   assert n = 1, 'owner A sees only own store, got ' || n;
@@ -158,8 +163,14 @@ set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000b1","r
 do $$
 declare n int;
 begin
-  select count(*) into n from public.claim_store();
-  assert n = 1, 'phone owner claims store B';
+  select count(*) into n from public.my_stores();
+  assert n = 0, 'no auto-claim: matching phone alone must not grant access';
+  select count(*) into n from public.stores;
+  assert n = 0, 'unlinked user sees no stores';
+  begin
+    insert into public.store_members (store_id, user_id) values ('10000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000000b1');
+    assert false, 'users cannot link themselves to a store';
+  exception when insufficient_privilege then null; end;
   select count(*) into n from public.cakes where store_id = '10000000-0000-0000-0000-00000000000a';
   assert n = 0, 'owner B cannot see store A cakes';
 end $$;
@@ -173,6 +184,8 @@ declare n int; s public.stores;
 begin
   select count(*) into n from public.superadmin_overview() where slug like 'test-%';
   assert n = 3, 'super admin sees all test stores';
+  assert (select has_login from public.superadmin_overview() where slug = 'test-a'), 'A has a login';
+  assert not (select has_login from public.superadmin_overview() where slug = 'test-b'), 'B has no login';
 
   s := public.superadmin_extend('10000000-0000-0000-0000-00000000000e', 30, 'pro_monthly');
   assert public.effective_status(s) = 'active', 'extended store becomes active';

@@ -39,6 +39,8 @@ export type PublicMenu =
 export type EffectiveStatus = "trial" | "active" | "expired" | "suspended";
 
 export interface Store extends PublicStore {
+  owner_name: string | null;
+  owner_whatsapp: string | null;
   owner_phone: string | null;
   owner_email: string | null;
   status: "trial" | "active" | "suspended";

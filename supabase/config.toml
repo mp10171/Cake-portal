@@ -7,3 +7,9 @@ verify_jwt = true
 [functions.razorpay-webhook]
 # Razorpay cannot send a Supabase JWT; the function verifies the Razorpay HMAC signature instead.
 verify_jwt = false
+
+[functions.create-store]
+verify_jwt = true
+
+[functions.reset-store-password]
+verify_jwt = true

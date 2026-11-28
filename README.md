@@ -8,8 +8,8 @@ The portal name comes from `VITE_PORTAL_NAME`. Set it to your brand. It appears 
 | Path | Who | What |
 |---|---|---|
 | `/s/{slug}` | Customers (no login) | Menu, search and filters, cake bottom sheet with weight stepper and live total, WhatsApp inquiry, special-order form |
-| `/admin` | Store owner (mobile OTP or email OTP) | Cakes, Categories, Shop details, QR code / A5 standee PDF, Stats, Billing |
-| `/superadmin` | Platform owner | All stores with status, plan, usage and payments; create, extend and suspend stores |
+| `/admin` | Store owner (Login ID + password, created by super admin) | Dashboard, Cakes, Categories, Shop details, QR code / A5 standee PDF, Billing, Change password |
+| `/superadmin` | Platform owner | Dashboard, register store (generates login + password), reset password, suspend/activate, extend plan, payments |
 | `/` | Public | Simple landing and pricing page |
 
 ## Project layout
@@ -18,6 +18,10 @@ supabase/
   migrations/20261127000000_init.sql   schema, RLS, RPCs, storage bucket + policies, new-store template
   seed.sql                             demo store (/s/demo-cake-shop) with sample analytics
   tests/rls.test.sql                   RLS/RPC test suite (runs in a rolled-back transaction)
+  migrations/20261128000000_store_accounts.sql  owner fields, my_stores(), no auto-claim
+  make-super-admin.sql                 one-time SQL to make your account super admin
+  functions/create-store               super admin only: auth user + store + link, returns Login ID/password once
+  functions/reset-store-password       super admin only: new random password, returned once
   functions/razorpay-create-subscription  creates a Razorpay subscription for the logged-in owner
   functions/razorpay-webhook              verifies the signature and updates subscriptions/payments/paid_until
 src/
@@ -43,6 +47,7 @@ src/
   - Razorpay webhooks move `paid_until` forward.
 - **Privacy.** Inquiry logs store only the store, cake, weight, estimated total, needed-on date and time. No customer names or phone numbers are kept; those go only to the shop's WhatsApp.
 - **Content rules.** The app ships with no third-party logos or images. Each store uploads its own logo and photos. Sample cakes have placeholder prices that the owner must edit, and they are marked "Sample" in the admin panel.
+- **Accounts.** Only the super admin creates store logins. Passwords are 10 random characters from `crypto.getRandomValues`. They are shown once and never stored in our tables (Supabase Auth keeps only a hash). The service role key exists only inside Edge Functions, and the build fails if it appears in a `VITE_` variable.
 - **Accessibility.**
   - 44px minimum tap targets and 16px inputs
   - Light and dark mode through `prefers-color-scheme`

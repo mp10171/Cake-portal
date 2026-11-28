@@ -1,29 +1,22 @@
 import { useState } from "react";
+import { ImagePlus, KeyRound, Lock, Save } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
 import { compressImage } from "../../lib/image";
 import { digitsOnly, normalizeIndianPhone } from "../../lib/format";
 import { mediaUrl } from "../../config";
-import { useToast } from "../../components/Toast";
+import { useFeedback } from "../../components/Feedback";
 
-export default function ShopTab({ store, reloadStore }: StoreProps) {
+export default function ShopTab({ store, reloadStore, go }: StoreProps) {
   const isPro = store.plan === "pro_monthly";
+  const { toast } = useFeedback();
   const [f, setF] = useState({
-    name: store.name ?? "",
-    branch: store.branch ?? "",
-    city: store.city ?? "",
-    address: store.address ?? "",
-    maps_url: store.maps_url ?? "",
-    phone: store.phone ?? "",
-    whatsapp: store.whatsapp ?? "",
-    hours: store.hours ?? "",
-    tagline: store.tagline ?? "",
-    order_note: store.order_note ?? "",
-    offer_banner: store.offer_banner ?? "",
+    name: store.name ?? "", branch: store.branch ?? "", city: store.city ?? "", address: store.address ?? "",
+    maps_url: store.maps_url ?? "", phone: store.phone ?? "", whatsapp: store.whatsapp ?? "", hours: store.hours ?? "",
+    tagline: store.tagline ?? "", order_note: store.order_note ?? "", offer_banner: store.offer_banner ?? "",
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const toast = useToast();
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
 
   async function save(e: React.FormEvent) {
@@ -41,14 +34,13 @@ export default function ShopTab({ store, reloadStore }: StoreProps) {
     }).eq("id", store.id);
     setBusy(false);
     if (error) return setErr(errMsg(error));
-    toast.show("Shop details saved");
+    toast("Shop details saved");
     await reloadStore();
   }
 
   async function uploadLogo(file?: File) {
     if (!file) return;
     setBusy(true);
-    setErr(null);
     try {
       const blob = await compressImage(file, 400, 0.85);
       const path = `${store.id}/logo-${uid()}.jpg`;
@@ -57,9 +49,9 @@ export default function ShopTab({ store, reloadStore }: StoreProps) {
       if (error) throw error;
       await removeMedia([store.logo_path]);
       await reloadStore();
-      toast.show("Logo updated");
+      toast("Logo updated");
     } catch (e) {
-      setErr(errMsg(e));
+      toast(errMsg(e), "err");
     } finally {
       setBusy(false);
     }
@@ -73,21 +65,22 @@ export default function ShopTab({ store, reloadStore }: StoreProps) {
 
   return (
     <section className="stack">
-      <h1 style={{ fontSize: 22 }}>Shop details</h1>
+      <div className="page-head"><h1 className="h1">Shop details</h1></div>
 
-      <div className="card pad row">
-        {store.logo_path ? <img className="logo" src={mediaUrl(store.logo_path)} alt="Shop logo" width={64} height={64} /> : <div className="logo placeholder">{store.name.charAt(0)}</div>}
-        <div className="li-main">
-          <strong>Logo</strong>
-          <div className="small muted">Square image works best. Upload your own logo only.</div>
+      <div className="card pad row wrap">
+        {store.logo_path ? <img className="logo" src={mediaUrl(store.logo_path)} alt="Shop logo" width={72} height={72} /> : <div className="logo placeholder">{store.name.charAt(0)}</div>}
+        <div className="li-main" style={{ minWidth: 160 }}>
+          <strong>Shop logo</strong>
+          <span className="small muted">Square image works best. Upload your own logo only.</span>
         </div>
         <label className="btn">
           <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { void uploadLogo(e.target.files?.[0]); e.target.value = ""; }} />
-          Upload
+          <ImagePlus size={18} />Upload logo
         </label>
       </div>
 
-      <form className="card pad stack" onSubmit={save}>
+      <form className="card pad-lg stack" onSubmit={save}>
+        <h2 className="h3">Shown on your menu</h2>
         {text("name", "Shop name *", { required: true, maxLength: 80 })}
         <div className="grid-2 collapse">
           {text("branch", "Branch / area", { maxLength: 80, placeholder: "e.g. Vastrapur" })}
@@ -99,23 +92,60 @@ export default function ShopTab({ store, reloadStore }: StoreProps) {
         {text("maps_url", "Google Maps link", { type: "url", placeholder: "https://maps.app.goo.gl/…", inputMode: "url" })}
         <div className="grid-2 collapse">
           {text("phone", "Phone (shown on menu)", { type: "tel", maxLength: 20, inputMode: "tel" })}
-          <label className="field"><span>WhatsApp number (with 91)</span>
+          <label className="field"><span>WhatsApp for orders (with 91)</span>
             <input className="input" type="tel" inputMode="numeric" maxLength={15} value={f.whatsapp} onChange={(e) => set("whatsapp", digitsOnly(e.target.value))} placeholder="919876543210" />
           </label>
         </div>
         {text("hours", "Opening hours", { maxLength: 120, placeholder: "10 AM – 10 PM, all days" })}
-        {text("tagline", "Tagline", { maxLength: 140 })}
+        {text("tagline", "Tagline", { maxLength: 140, placeholder: "Fresh cakes, baked every morning" })}
         <label className="field"><span>Order note</span>
           <textarea className="input" maxLength={300} value={f.order_note} onChange={(e) => set("order_note", e.target.value)} placeholder="Special cakes need 24 hours notice" />
         </label>
-        <label className="field"><span>Festival offer banner {isPro ? "" : "(Pro plan)"}</span>
+        <label className="field">
+          <span className="row">Festival offer banner {!isPro && <span className="tag butter"><Lock size={12} />Pro</span>}</span>
           <input className="input" maxLength={160} value={f.offer_banner} disabled={!isPro} onChange={(e) => set("offer_banner", e.target.value)} placeholder={isPro ? "Diwali special: 10% off on 1 kg+" : "Upgrade to Pro to show an offer banner"} />
+          {!isPro && <button type="button" className="btn ghost sm" style={{ justifySelf: "start", color: "var(--primary)", padding: 0 }} onClick={() => go("billing")}>See Pro plan</button>}
         </label>
-        <p className="small muted" style={{ margin: 0 }}>Menu link: <strong>/s/{store.slug}</strong> (contact support to change)</p>
+        <p className="small muted">Menu link: <strong>/s/{store.slug}</strong> — contact support to change it.</p>
         {err && <p className="banner err" role="alert">{err}</p>}
-        <button className="btn primary block" disabled={busy}>{busy ? "Saving…" : "Save details"}</button>
+        <button className="btn primary lg block" disabled={busy}><Save size={20} />{busy ? "Saving…" : "Save details"}</button>
       </form>
-      {toast.node}
+
+      <ChangePassword loginId={store.owner_email} />
     </section>
+  );
+}
+
+function ChangePassword({ loginId }: { loginId: string | null }) {
+  const { toast } = useFeedback();
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    if (pw.length < 8) return setErr("Use at least 8 characters");
+    if (pw !== pw2) return setErr("Passwords do not match");
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) return setErr(errMsg(error));
+    setPw(""); setPw2("");
+    toast("Password changed");
+  }
+
+  return (
+    <form className="card pad-lg stack" onSubmit={submit} id="change-password">
+      <h2 className="h3 row"><KeyRound size={20} />Change password</h2>
+      {loginId && <p className="small muted">Login ID: <strong className="mono">{loginId}</strong></p>}
+      <div className="grid-2 collapse">
+        <label className="field"><span>New password</span><input className="input" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+        <label className="field"><span>Repeat new password</span><input className="input" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
+      </div>
+      {err && <p className="banner err" role="alert">{err}</p>}
+      <button className="btn" disabled={busy || !pw}>{busy ? "Updating…" : "Update password"}</button>
+    </form>
   );
 }

@@ -1,14 +1,14 @@
+import { CakeSlice } from "lucide-react";
 import { PORTAL_NAME } from "../config";
-import { CakeIcon } from "./Icons";
+import EmptyState from "./EmptyState";
 
-export default function NotFound({ message }: { message?: string }) {
+export default function NotFound({ message, hint }: { message?: string; hint?: string }) {
   return (
     <main className="auth-wrap">
-      <div className="center stack">
-        <div style={{ color: "var(--accent)", display: "grid", placeItems: "center" }}><CakeIcon size={48} /></div>
-        <h1>{message ?? "Page not found"}</h1>
-        <p className="muted">Please scan the QR code at the shop again.</p>
-        <p className="small muted">{PORTAL_NAME}</p>
+      <div className="card auth-card">
+        <EmptyState icon={<CakeSlice size={32} />} title={message ?? "Page not found"}
+          text={hint ?? "Please scan the QR code at the shop again."}
+          action={<p className="xs muted">{PORTAL_NAME}</p>} />
       </div>
     </main>
   );

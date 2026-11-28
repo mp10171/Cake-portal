@@ -41,33 +41,22 @@ The migration can be run more than once safely. It creates:
 - **Demo store:** run `supabase/seed.sql` in the SQL editor. This creates `/s/demo-cake-shop`.
 - **RLS tests:** run `supabase/tests/rls.test.sql`. It wraps everything in a transaction and rolls back, so it changes nothing. You should see `ALL RLS TESTS PASSED`.
 
-### 1.4 Auth: phone OTP and email OTP
-In **Authentication → Providers**:
+### 1.4 Auth: password login only, no public sign-up
+Store accounts are created **only** by the super admin, through the `create-store` Edge Function. Owners log in with a **Login ID** (for example `sweet-corner-satellite@cakeportal.in`) and a password.
 
-**Email**
-- Enable it and keep "Confirm email" on.
-- In **Authentication → Email Templates → Magic Link**, make sure the template includes `{{ .Token }}` so owners get a 6-digit code. For example:
-  `Your login code is {{ .Token }}`
-- For production, set up **custom SMTP** under **Project settings → Auth → SMTP**. The built-in mailer is heavily rate-limited.
+1. Go to **Authentication → Sign In / Providers**:
+   - Keep **Email** enabled. It is needed for password login.
+   - Turn **Allow new users to sign up** **OFF**.
+   - Turn **Confirm email** OFF. The function already marks every account as confirmed.
+   - Leave **Phone** disabled.
+2. Go to **Authentication → URL Configuration** and set the **Site URL** to `https://menu.yourdomain.in`.
 
-**Phone**
-- Enable it and choose an SMS provider: Twilio, MessageBird, Vonage or Textlocal.
-- For India, you must use **DLT-registered** sender IDs and templates with your provider. Use an OTP template such as:
-  `Your {{ .Code }} is the login code for <your portal name>`
-- If you only want email login at first, leave Phone disabled. Store owners can still log in with email.
-
-Then in **Authentication → URL Configuration**:
-- set **Site URL** to `https://menu.yourdomain.in`
-- add `https://menu.yourdomain.in/admin` and `http://localhost:5173/admin` to the **Redirect URLs**
+Login IDs end with `LOGIN_EMAIL_DOMAIN`. These addresses never receive email, so you don't have to own the domain.
 
 ### 1.5 Make yourself super admin
-1. Open `https://<your-site>/superadmin` once and log in with your email OTP. This creates your auth user.
-2. Run this in the SQL editor:
-   ```sql
-   insert into public.super_admins (user_id)
-   select id from auth.users where email = 'you@yourdomain.in';
-   ```
-3. Reload `/superadmin`.
+1. Go to **Authentication → Users → Add user → Create new user**. Enter your email and a strong password, and tick **Auto Confirm User**.
+2. In the **SQL Editor**, run `supabase/make-super-admin.sql` after putting your email in it.
+3. Open `/superadmin` and log in with that email and password.
 
 ### 1.6 API keys
 Go to **Project settings → API** and copy:
@@ -102,7 +91,7 @@ Never put the `service_role` key in the frontend. Edge Functions receive it auto
    ```bash
    cp .env.example supabase/.env
    ```
-2. Edit `supabase/.env` and keep only the RAZORPAY_* and ALLOWED_ORIGINS lines, with real values.
+2. Edit `supabase/.env` and keep only the RAZORPAY_*, LOGIN_EMAIL_DOMAIN and ALLOWED_ORIGINS lines, with real values.
 3. Upload the secrets:
    ```bash
    supabase secrets set --env-file supabase/.env
@@ -114,6 +103,13 @@ Never put the `service_role` key in the frontend. Edge Functions receive it auto
 5. Deploy the webhook function. It has no JWT check because Razorpay cannot send one; the function checks Razorpay's HMAC signature instead:
    ```bash
    supabase functions deploy razorpay-webhook --no-verify-jwt
+   ```
+6. Deploy the store account functions (super admin only):
+   ```bash
+   supabase functions deploy create-store
+   ```
+   ```bash
+   supabase functions deploy reset-store-password
    ```
 
 How billing works:
@@ -135,7 +131,8 @@ How billing works:
    - Build output directory: `dist`
    - Environment variable `NODE_VERSION` = `22`
 4. Add these environment variables for both Production and Preview:
-   `VITE_PORTAL_NAME`, `VITE_SITE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_RAZORPAY_KEY_ID`, `VITE_SUPPORT_WHATSAPP`
+   `VITE_PORTAL_NAME`, `VITE_SITE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_RAZORPAY_KEY_ID`, `VITE_SUPPORT_WHATSAPP`, `VITE_LOGIN_DOMAIN`
+   - **Never** add the service_role key here. The build stops with an error if a `VITE_` variable contains one.
 5. Click **Deploy**.
 
 `public/_redirects` sends every path (`/s/slug`, `/admin`, …) to the SPA. `public/_headers` makes hashed assets cache for a year.
@@ -157,11 +154,12 @@ How billing works:
 
 | Task | Where |
 |---|---|
-| Onboard a shop | `/superadmin → Create store` (slug, owner mobile/email, plan, trial days). The shop starts with template categories and sample cakes. |
-| Owner first login | Owner opens `/admin` and logs in with the same mobile or email. `claim_store()` links them automatically. One owner can have several branches. |
+| Onboard a shop | `/superadmin → Register store`. This creates the Login ID, a random password and the starter menu. Then use **Send on WhatsApp**. The password is shown only once. |
+| Owner forgot password | `/superadmin → Reset password` on the store row. A new password is shown once; send it on WhatsApp. |
+| Owner first login | Owner opens `/admin`, enters the Login ID and password, then changes the password under Shop details → Change password. |
 | Offline payment | `/superadmin → Manage → Extend` (+30/+365 days, choose plan) |
 | Block a store | `/superadmin → Manage → Suspend`. The menu goes offline immediately. |
-| Change a slug or owner | SQL editor: `update stores set slug='new' where slug='old';` (re-print the QR code!) |
+| Change a slug | SQL editor: `update stores set slug='new' where slug='old';` (re-print the QR code!). The Login ID does not change. |
 | Revenue | `/superadmin → Payments` |
 
 Plan limits are enforced in the database:
