@@ -46,7 +46,7 @@ export default function BasketSheet({ store, items, onChange, onClose, onSent, a
               <div className="row" style={{ alignItems: "flex-start" }}>
                 <div className="li-main">
                   <span className="li-title">{i.title ?? i.name}</span>
-                  <span className="xs muted">{album ? `${i.isEggless ? "Eggless" : "With egg"}${i.minKg ? ` · min ${formatKg(i.minKg)} kg` : ""}` : `${[i.flavour, i.isEggless ? "Eggless" : "With egg"].filter(Boolean).join(" · ")} · ${formatINR(i.pricePerKg)}/kg`}</span>
+                  <span className="xs muted">{album ? (i.minKg ? `Minimum ${formatKg(i.minKg)} kg` : "") : `${i.flavour ? `${i.flavour} · ` : ""}${formatINR(i.pricePerKg)}/kg`}</span>
                 </div>
                 <button className="btn icon-btn ghost danger" onClick={() => remove(i.key)} aria-label={`Remove ${i.name}`}><Trash2 size={18} /></button>
               </div>

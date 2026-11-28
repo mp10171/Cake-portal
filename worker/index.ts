@@ -51,8 +51,8 @@ export default {
           return new Response(injectMeta(html, {
             title: album ? `${design} | ${shop}` : `${cake.name} – ${formatRupees(cake.price_per_kg)}/kg | ${shop}`,
             description: (album
-              ? [`Minimum ${cake.min_weight_kg} kg`, cake.is_eggless ? "Eggless" : "With egg", "Order on WhatsApp"]
-              : [cake.flavour, cake.is_eggless ? "Eggless" : "With egg", "Order on WhatsApp"]).filter(Boolean).join(" · "),
+              ? [`Minimum ${cake.min_weight_kg} kg`, "Order on WhatsApp"]
+              : [cake.flavour, "Order on WhatsApp"]).filter(Boolean).join(" · "),
             image: media(env, photo?.path),
             url: url.toString(),
           }), { status: 200, headers });

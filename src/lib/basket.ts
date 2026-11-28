@@ -4,7 +4,6 @@ export interface BasketItem {
   cakeId: string;
   name: string;
   flavour: string | null;
-  isEggless: boolean;
   pricePerKg: number;
   kg: number;
   message: string;

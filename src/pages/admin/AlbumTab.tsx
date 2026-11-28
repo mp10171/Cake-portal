@@ -251,7 +251,6 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
 }) {
   const [catId, setCatId] = useState(initialCat);
   const [minKg, setMinKg] = useState("1");
-  const [eggless, setEggless] = useState(true);
   const [files, setFiles] = useState<Pending[]>([]);
   const [drag, setDrag] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
@@ -279,7 +278,7 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
         if (codeErr) throw codeErr;
         const { data: cake, error } = await supabase.from("cakes").insert({
           store_id: store.id, category_id: catId || null, code, name: `${catName} ${code}`,
-          price_per_kg: 0, min_weight_kg: Number(minKg), is_eggless: store.all_eggless ? true : eggless,
+          price_per_kg: 0, min_weight_kg: Number(minKg),
           is_visible: true, is_sample: false,
         }).select("id").single();
         if (error) throw error;
@@ -316,12 +315,6 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
             </label>
           </div>
         )}
-        {!store.all_eggless && (
-          <div className="seg" role="group" aria-label="Egg or eggless">
-            <button type="button" aria-pressed={eggless} onClick={() => setEggless(true)}>Eggless</button>
-            <button type="button" aria-pressed={!eggless} onClick={() => setEggless(false)}>With egg</button>
-          </div>
-        )}
         <label className={`dropzone${drag ? " drag" : ""}`}
           onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}>
@@ -356,7 +349,6 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
   const [minKg, setMinKg] = useState(String(Number(cake.min_weight_kg)));
   const [badge, setBadge] = useState<Badge | "">(cake.badge ?? "");
   const [visible, setVisible] = useState(cake.is_visible);
-  const [eggless, setEggless] = useState(cake.is_eggless);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const photo = cake.cake_photos?.[0];
@@ -366,7 +358,7 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
     const catName = pathLabel(cats, catId || null) || "Cake";
     const { error } = await supabase.from("cakes").update({
       category_id: catId || null, min_weight_kg: Number(minKg), badge: badge || null, is_visible: visible,
-      is_eggless: store.all_eggless ? true : eggless, name: `${catName} ${cake.code ?? ""}`.trim(),
+      name: `${catName} ${cake.code ?? ""}`.trim(),
     }).eq("id", cake.id);
     setBusy(null);
     if (error) return setErr(errMsg(error));
@@ -437,12 +429,6 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
             <button type="button" aria-pressed={badge === "recommended"} onClick={() => setBadge("recommended")}>{BADGES.recommended.emoji} {BADGES.recommended.label}</button>
           </div>
         </div>
-        {!store.all_eggless && (
-          <div className="seg" role="group" aria-label="Egg or eggless">
-            <button type="button" aria-pressed={eggless} onClick={() => setEggless(true)}>Eggless</button>
-            <button type="button" aria-pressed={!eggless} onClick={() => setEggless(false)}>With egg</button>
-          </div>
-        )}
         <label className="check" style={{ justifyContent: "space-between" }}><span>Show in album</span>
           <span className="switch"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /><span /></span></label>
         {err && <p className="banner err" role="alert">{err}</p>}

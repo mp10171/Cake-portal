@@ -3,7 +3,7 @@ import { cakeInquiryText, specialInquiryText, waLink } from "./whatsapp";
 import { clampWeight, estimateTotal, formatDate, normalizeIndianPhone, slugify } from "./format";
 
 const store = { name: "Demo Cake Studio", branch: "Satellite", whatsapp: "919876543210" };
-const cake = { name: "Chocolate Truffle", flavour: "Chocolate", is_eggless: true, price_per_kg: 600 };
+const cake = { name: "Chocolate Truffle", flavour: "Chocolate", price_per_kg: 600 };
 
 describe("cakeInquiryText", () => {
   it("matches the required format", () => {
@@ -11,7 +11,7 @@ describe("cakeInquiryText", () => {
     expect(t).toBe(
       [
         "*Cake inquiry – Demo Cake Studio (Satellite)*",
-        "Cake: Chocolate Truffle (Chocolate, Eggless)",
+        "Cake: Chocolate Truffle (Chocolate)",
         "Weight: 1.5 kg",
         "Price: ₹600/kg → approx ₹900",
         "Message on cake: Happy Birthday Riya",
@@ -22,9 +22,10 @@ describe("cakeInquiryText", () => {
   });
 
   it("handles missing optional values and egg cakes", () => {
-    const t = cakeInquiryText({ name: "Shop" }, { ...cake, flavour: null, is_eggless: false }, { kg: 1 });
+    const t = cakeInquiryText({ name: "Shop" }, { ...cake, flavour: null }, { kg: 1 });
     expect(t).toContain("*Cake inquiry – Shop*");
-    expect(t).toContain("Cake: Chocolate Truffle (With egg)");
+    expect(t).toContain("Cake: Chocolate Truffle\n");
+    expect(t).not.toMatch(/egg/i);
     expect(t).toContain("Message on cake: -");
   });
 });

@@ -6,7 +6,6 @@ import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supab
 import { makeCakeImages } from "../../lib/image";
 import { formatINR, formatKg } from "../../lib/format";
 import { mediaUrl, PLANS } from "../../config";
-import EggTag from "../../components/EggTag";
 import CakeBadge from "../../components/CakeBadge";
 import { BADGES, FLAVOURS, type Badge } from "../../lib/flavours";
 import { pathLabel } from "../../lib/tree";
@@ -76,7 +75,6 @@ export default function CakesTab({ store, go }: StoreProps) {
                     <span className="li-title">{c.name}</span>
                     <span className="small muted">{formatINR(c.price_per_kg)}/kg · min {formatKg(c.min_weight_kg)} kg · {catName(c.category_id)}</span>
                     <span className="row wrap" style={{ gap: 4 }}>
-                      <EggTag eggless={c.is_eggless} />
                       <CakeBadge badge={c.badge} />
                       {c.is_featured && <span className="tag neutral"><Star size={12} />Featured</span>}
                       {c.is_sample && <span className="tag neutral">Sample</span>}
@@ -99,7 +97,6 @@ export default function CakesTab({ store, go }: StoreProps) {
           photoLimit={PLANS[store.plan].photos}
           cake={editing === "new" ? null : editing}
           categories={cats}
-          allEggless={!!store.all_eggless}
           usedFlavours={[...new Set((cakes ?? []).map((c) => c.flavour).filter((x): x is string => !!x))]}
           onClose={() => setEditing(null)}
           onSaved={(msg) => { setEditing(null); toast(msg); void load(); }}
@@ -112,8 +109,8 @@ export default function CakesTab({ store, go }: StoreProps) {
 type PhotoItem = { kind: "existing"; photo: CakePhoto; preview: string } | { kind: "new"; key: string; file: File; preview: string };
 const WEIGHTS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
-function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, allEggless, onClose, onSaved }: {
-  storeId: string; photoLimit: number; cake: Cake | null; categories: Category[]; usedFlavours: string[]; allEggless: boolean;
+function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, onClose, onSaved }: {
+  storeId: string; photoLimit: number; cake: Cake | null; categories: Category[]; usedFlavours: string[];
   onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const { confirm, toast } = useFeedback();
@@ -124,7 +121,6 @@ function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, allEggl
     description: cake?.description ?? "",
     price_per_kg: cake ? String(cake.price_per_kg) : "",
     min_weight_kg: cake ? String(Number(cake.min_weight_kg)) : "0.5",
-    is_eggless: cake?.is_eggless ?? true,
     is_featured: cake?.is_featured ?? false,
     is_visible: cake?.is_visible ?? true,
     badge: (cake?.badge ?? "") as Badge | "",
@@ -182,7 +178,7 @@ function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, allEggl
     const row = {
       store_id: storeId, name: f.name.trim(), category_id: f.category_id || null,
       flavour: f.flavour.trim() || null, description: f.description.trim() || null,
-      price_per_kg: price, min_weight_kg: min, is_eggless: allEggless || f.is_eggless,
+      price_per_kg: price, min_weight_kg: min,
       is_featured: f.is_featured, is_visible: f.is_visible, is_sample: false, badge: f.badge || null,
     };
 
@@ -327,14 +323,6 @@ function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, allEggl
             <button type="button" aria-pressed={f.badge === "recommended"} onClick={() => set("badge", "recommended")}>{BADGES.recommended.emoji} {BADGES.recommended.label}</button>
           </div>
         </div>
-        {allEggless ? (
-          <p className="banner ok small"><span className="dot" style={{ marginTop: 7 }} /><span>Your shop is <strong>100% eggless</strong>. Every cake is shown as eggless (change in Shop details).</span></p>
-        ) : (
-          <div className="seg" role="group" aria-label="Egg or eggless">
-            <button type="button" aria-pressed={f.is_eggless} onClick={() => set("is_eggless", true)}>Eggless</button>
-            <button type="button" aria-pressed={!f.is_eggless} onClick={() => set("is_eggless", false)}>With egg</button>
-          </div>
-        )}
         <div className="card" style={{ padding: "4px 16px", boxShadow: "none" }}>
           <label className="check" style={{ justifyContent: "space-between" }}><span>Featured (shown first)</span>
             <span className="switch"><input type="checkbox" checked={f.is_featured} onChange={(e) => set("is_featured", e.target.checked)} /><span /></span></label>

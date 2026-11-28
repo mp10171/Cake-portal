@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CakeSlice, Check, MessageCircle, Minus, Phone, Plus, Share2, ShoppingBag } from "lucide-react";
 import Sheet from "../../components/Sheet";
-import EggTag from "../../components/EggTag";
 import CakeBadge from "../../components/CakeBadge";
 import { cakeUrl, mediaUrl } from "../../config";
 import { clampWeight, estimateTotal, formatINR, formatKg, todayISO } from "../../lib/format";
@@ -30,7 +29,7 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
   const total = estimateTotal(cake.price_per_kg, kg);
   // The link shows the cake photo as a preview inside the shop's WhatsApp chat
   const text = album
-    ? albumInquiryText(store, { title: heading, minKg: min, isEggless: cake.is_eggless }, { kg, message, neededOn: date, name, cakeLink: link })
+    ? albumInquiryText(store, { title: heading, minKg: min }, { kg, message, neededOn: date, name, cakeLink: link })
     : cakeInquiryText(store, cake, { kg, message, neededOn: date, name, cakeLink: link });
   const href = store.whatsapp ? waLink(store.whatsapp, text) : undefined;
 
@@ -50,7 +49,7 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
 
   const add = () => onAdd({
     key: `${cake.id}-${Date.now()}`, cakeId: cake.id, name: cake.name, flavour: cake.flavour,
-    isEggless: cake.is_eggless, pricePerKg: album ? 0 : cake.price_per_kg, kg, message,
+    pricePerKg: album ? 0 : cake.price_per_kg, kg, message,
     ...(album ? { title: heading, minKg: min } : {}),
   });
 
@@ -93,7 +92,6 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
             <div className="row wrap">
               <CakeBadge badge={cake.badge} />
               {!album && cake.flavour && <span className="tag neutral">{cake.flavour}</span>}
-              <EggTag eggless={cake.is_eggless} />
               <span className="tag neutral">Min {formatKg(min)} kg</span>
             </div>
           </div>

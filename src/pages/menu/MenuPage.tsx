@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bike, CakeSlice, Clock, Info, Leaf, MapPin, MessageCircle, Phone, Search, SearchX, ShoppingBag, Sparkles, Store as StoreIcon, WifiOff } from "lucide-react";
+import { Bike, CakeSlice, Clock, Info, MapPin, MessageCircle, Phone, Search, SearchX, ShoppingBag, Sparkles, Store as StoreIcon, WifiOff } from "lucide-react";
 import { fetchMenu, logView, readCachedMenu, writeCachedMenu } from "../../lib/publicApi";
 import type { PublicCake, PublicMenu, PublicStore } from "../../lib/types";
 import { mediaUrl, PORTAL_NAME } from "../../config";
 import { formatINR, formatKg } from "../../lib/format";
 import NotFound from "../../components/NotFound";
 import EmptyState from "../../components/EmptyState";
-import { VegMark } from "../../components/EggTag";
 import CakeBadge from "../../components/CakeBadge";
 import CakeSheet from "./CakeSheet";
 import SpecialOrder from "./SpecialOrder";
@@ -16,7 +15,6 @@ import { childrenOf, pathLabel, subtreeIds } from "../../lib/tree";
 import { basketTotal, loadBasket, saveBasket, type BasketItem } from "../../lib/basket";
 import { waLink } from "../../lib/whatsapp";
 
-type EggFilter = "all" | "eggless" | "egg";
 type Sort = "featured" | "price_asc" | "price_desc";
 
 export default function MenuPage({ slug, cakeId }: { slug: string; cakeId?: string }) {
@@ -131,7 +129,6 @@ function Header({ store }: { store: PublicStore }) {
           </div>
         </div>
         <div className="trust-row" aria-label="About this shop">
-          {store.all_eggless && <span className="trust veg"><Leaf size={16} />100% Eggless · <span lang="gu">ઈંડા વગર</span></span>}
           <span className="trust"><MessageCircle size={16} />Order on WhatsApp</span>
           <span className="trust"><StoreIcon size={16} />Pickup</span>
           {store.delivery_available && <span className="trust"><Bike size={16} />Home delivery</span>}
@@ -162,7 +159,6 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   const addToBasket = (item: BasketItem) => { setBasket((b) => [...b, item]); setNotice(`Added “${item.title ?? item.name}” to your list`); };
   const [cat, setCat] = useState<string>("all");
   const [q, setQ] = useState("");
-  const [egg, setEgg] = useState<EggFilter>("all");
   const [sort, setSort] = useState<Sort>("featured");
   const [open, setOpen] = useState<PublicCake | null>(() => (initialCakeId ? cakes.find((c) => c.id === initialCakeId) ?? null : null));
   const album = store.menu_mode === "album";
@@ -180,20 +176,19 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
     const needle = q.trim().toLowerCase();
     const out = cakes.filter((c) =>
       (cat === "all" || (cat === "best" ? c.badge === "bestseller" : !!c.category_id && !!catIds?.has(c.category_id))) &&
-      (egg === "all" || (egg === "eggless" ? c.is_eggless : !c.is_eggless)) &&
       (!needle || c.name.toLowerCase().includes(needle) || (c.flavour ?? "").toLowerCase().includes(needle) || (c.description ?? "").toLowerCase().includes(needle)),
     );
     if (sort === "price_asc") out.sort((a, b) => a.price_per_kg - b.price_per_kg);
     else if (sort === "price_desc") out.sort((a, b) => b.price_per_kg - a.price_per_kg);
     return out;
-  }, [cakes, cat, catIds, q, egg, sort]);
+  }, [cakes, cat, catIds, q, sort]);
 
-  const filtered = q || egg !== "all" || cat !== "all";
+  const filtered = q || cat !== "all";
   const favourites = useMemo(() => cakes.filter((c) => c.badge || c.is_featured).slice(0, 10), [cakes]);
   const showFavs = !album && !filtered && favourites.length >= 2;
   const total = basketTotal(basket);
   const hello = store.whatsapp ? waLink(store.whatsapp, `Hi ${store.name}${store.branch ? ` (${store.branch})` : ""}, I have a cake inquiry.`) : null;
-  const reset = () => { setQ(""); setEgg("all"); setCat("all"); };
+  const reset = () => { setQ(""); setCat("all"); };
 
   return (
     <>
@@ -210,28 +205,23 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
       </nav>}
 
       <main className="container">
-        <div className="filters" style={album && store.all_eggless ? { display: "none" } : undefined}>
-          {!album && <label className="input-icon">
-            <span className="sr-only">Search cakes</span>
-            <Search size={18} />
-            <input className="input" type="search" placeholder="Search cake or flavour…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
-          </label>}
-          {!store.all_eggless && (
-            <div className="seg" role="group" aria-label="Egg filter">
-              <button aria-pressed={egg === "all"} onClick={() => setEgg("all")}>All</button>
-              <button aria-pressed={egg === "eggless"} onClick={() => setEgg("eggless")}>Eggless</button>
-              <button aria-pressed={egg === "egg"} onClick={() => setEgg("egg")}>With egg</button>
-            </div>
-          )}
-          {!album && <label>
-            <span className="sr-only">Sort</span>
-            <select className="input" value={sort} onChange={(e) => setSort(e.target.value as Sort)} style={{ borderRadius: 999 }}>
-              <option value="featured">Sort: Featured</option>
-              <option value="price_asc">Price: low to high</option>
-              <option value="price_desc">Price: high to low</option>
-            </select>
-          </label>}
-        </div>
+        {!album && (
+          <div className="filters">
+            <label className="input-icon">
+              <span className="sr-only">Search cakes</span>
+              <Search size={18} />
+              <input className="input" type="search" placeholder="Search cake or flavour…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
+            </label>
+            <label>
+              <span className="sr-only">Sort</span>
+              <select className="input" value={sort} onChange={(e) => setSort(e.target.value as Sort)} style={{ borderRadius: 999 }}>
+                <option value="featured">Sort: Featured</option>
+                <option value="price_asc">Price: low to high</option>
+                <option value="price_desc">Price: high to low</option>
+              </select>
+            </label>
+          </div>
+        )}
 
         {showFavs && (
           <section aria-labelledby="fav-h" style={{ marginBottom: 20 }}>
@@ -306,7 +296,7 @@ function CakeCard({ cake, onOpen, eager }: { cake: PublicCake; onOpen: () => voi
   const photo = cake.photos[0];
   const src = mediaUrl(photo?.thumb ?? photo?.path);
   return (
-    <button className="cake-card" onClick={onOpen} aria-label={`${cake.name}, ${formatINR(cake.price_per_kg)} per kg, ${cake.is_eggless ? "eggless" : "with egg"}`}>
+    <button className="cake-card" onClick={onOpen} aria-label={`${cake.name}, ${formatINR(cake.price_per_kg)} per kg`}>
       <div className="cake-photo">
         {src ? (
           <img src={src} alt="" width={480} height={600} loading={eager ? "eager" : "lazy"} decoding="async" />
@@ -315,7 +305,6 @@ function CakeCard({ cake, onOpen, eager }: { cake: PublicCake; onOpen: () => voi
         )}
         <div className="badges">
           {cake.badge || cake.is_featured ? <CakeBadge badge={cake.badge} featured={cake.is_featured} /> : <span />}
-          <VegMark eggless={cake.is_eggless} />
         </div>
         <span className="price-chip">{formatINR(cake.price_per_kg)}<small>/kg</small></span>
       </div>

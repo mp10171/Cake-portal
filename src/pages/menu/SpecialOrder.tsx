@@ -16,7 +16,6 @@ export default function SpecialOrder({ store }: { store: PublicStore }) {
   const [kg, setKg] = useState("1");
   const [date, setDate] = useState("");
   const [design, setDesign] = useState("");
-  const [eggless, setEggless] = useState<"" | "yes" | "no">("");
   const [photo, setPhoto] = useState<PhotoState | null>(null);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.preview); }, [photo]);
@@ -37,7 +36,6 @@ export default function SpecialOrder({ store }: { store: PublicStore }) {
   const kgNum = Number(kg) > 0 ? Math.round(Number(kg) * 2) / 2 : null;
   const text = specialInquiryText(store, {
     name, occasion, kg: kgNum, neededOn: date, design,
-    eggless: store.all_eggless ? null : eggless === "" ? null : eggless === "yes",
     photoUrl: photo?.status === "done" ? photo.url : null,
   });
   const uploading = photo?.status === "uploading";
@@ -67,15 +65,6 @@ export default function SpecialOrder({ store }: { store: PublicStore }) {
           <input className="input" type="date" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} />
         </label>
       </div>
-      {!store.all_eggless && (
-        <label className="field"><span>Eggless?</span>
-          <select className="input" value={eggless} onChange={(e) => setEggless(e.target.value as "" | "yes" | "no")}>
-            <option value="">No preference</option>
-            <option value="yes">Eggless</option>
-            <option value="no">With egg</option>
-          </select>
-        </label>
-      )}
       <label className="field"><span>Design idea</span>
         <textarea className="input" value={design} maxLength={500} onChange={(e) => setDesign(e.target.value)} placeholder="Theme, colours, message, number of tiers…" />
       </label>

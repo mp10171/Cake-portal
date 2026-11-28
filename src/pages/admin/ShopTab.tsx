@@ -15,7 +15,6 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
     maps_url: store.maps_url ?? "", phone: store.phone ?? "", whatsapp: store.whatsapp ?? "", hours: store.hours ?? "",
     tagline: store.tagline ?? "", order_note: store.order_note ?? "", offer_banner: store.offer_banner ?? "",
   });
-  const [allEggless, setAllEggless] = useState(!!store.all_eggless);
   const [delivery, setDelivery] = useState(!!store.delivery_available);
   const [albumMode, setAlbumMode] = useState(store.menu_mode === "album");
   const [deliveryNote, setDeliveryNote] = useState(store.delivery_note ?? "");
@@ -35,7 +34,6 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
       name: f.name.trim(), branch: nul(f.branch), city: nul(f.city), address: nul(f.address),
       maps_url: nul(f.maps_url), phone: nul(f.phone), whatsapp: wa || null, hours: nul(f.hours),
       tagline: nul(f.tagline), order_note: nul(f.order_note), offer_banner: nul(f.offer_banner),
-      all_eggless: allEggless,
       delivery_available: delivery, delivery_note: deliveryNote.trim() || null,
       menu_mode: albumMode ? "album" : "menu",
     }).eq("id", store.id);
@@ -153,13 +151,6 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
             <span className="hint">Category-wise photos with minimum kg only — no cake names or prices. Customers send the photo on WhatsApp and you tell them the price.</span>
           </span>
           <span className="switch"><input type="checkbox" checked={albumMode} onChange={(e) => setAlbumMode(e.target.checked)} /><span /></span>
-        </label>
-        <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between", background: allEggless ? "var(--green-soft)" : undefined }}>
-          <span className="stack" style={{ gap: 0 }}>
-            <span>All our cakes are eggless (100% eggless shop)</span>
-            <span className="hint">Menu shows a “100% Eggless” badge and hides the egg filter. All cakes are saved as eggless.</span>
-          </span>
-          <span className="switch"><input type="checkbox" checked={allEggless} onChange={(e) => setAllEggless(e.target.checked)} /><span /></span>
         </label>
         <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between" }}>
           <span className="stack" style={{ gap: 0 }}>
