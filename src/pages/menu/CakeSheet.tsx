@@ -71,11 +71,13 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
 
   return (
     <Sheet onClose={onClose} label={cake.name} footer={footer}>
+      <div className="gallery-wrap">
       <div className="gallery" ref={galleryRef} onScroll={onScroll} aria-label="Cake photos — swipe for more">
         {photos.length ? photos.map((p, i) => (
           <img key={p.path} src={mediaUrl(p.path)} alt={`${cake.name} photo ${i + 1} of ${photos.length}`} width={1200} height={1200}
                loading={i === 0 ? "eager" : "lazy"} decoding="async" />
         )) : <div className="ph-fallback"><CakeSlice size={64} /></div>}
+      </div>
       </div>
       {photos.length > 1 && (
         <div className="dots">

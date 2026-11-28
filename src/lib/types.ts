@@ -38,6 +38,7 @@ export interface PublicStore {
   delivery_available?: boolean;
   delivery_note?: string | null;
   menu_mode?: "menu" | "album";
+  protect_photos?: boolean;
 }
 
 export type PublicMenu =

@@ -14,6 +14,7 @@ import AlbumBrowser from "./AlbumBrowser";
 import { childrenOf, pathLabel, subtreeIds } from "../../lib/tree";
 import { basketTotal, loadBasket, saveBasket, type BasketItem } from "../../lib/basket";
 import { waLink } from "../../lib/whatsapp";
+import { usePhotoProtection, watermarkFor } from "../../lib/protect";
 
 type Sort = "featured" | "price_asc" | "price_desc";
 
@@ -161,6 +162,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   const [sort, setSort] = useState<Sort>("featured");
   const [open, setOpen] = useState<PublicCake | null>(() => (initialCakeId ? cakes.find((c) => c.id === initialCakeId) ?? null : null));
   const album = store.menu_mode === "album";
+  usePhotoProtection(store.protect_photos !== false, watermarkFor(store) ?? store.name);
   const titleOf = (c: PublicCake) => (album ? albumTitle(c, pathLabel(categories, c.category_id) || "Cake") : c.name);
 
   const usedCats = useMemo(() => {

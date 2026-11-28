@@ -4,6 +4,7 @@ import type { StoreProps } from "./AdminApp";
 import type { Cake, CakePhoto, Category } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
 import { makeCakeImages } from "../../lib/image";
+import { watermarkFor } from "../../lib/protect";
 import { formatINR, formatKg } from "../../lib/format";
 import { mediaUrl, PLANS } from "../../config";
 import CakeBadge from "../../components/CakeBadge";
@@ -94,6 +95,7 @@ export default function CakesTab({ store, go }: StoreProps) {
       {editing && (
         <CakeForm
           storeId={store.id}
+          watermark={watermarkFor(store)}
           photoLimit={PLANS[store.plan].photos}
           cake={editing === "new" ? null : editing}
           categories={cats}
@@ -109,8 +111,8 @@ export default function CakesTab({ store, go }: StoreProps) {
 type PhotoItem = { kind: "existing"; photo: CakePhoto; preview: string } | { kind: "new"; key: string; file: File; preview: string };
 const WEIGHTS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
-function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, onClose, onSaved }: {
-  storeId: string; photoLimit: number; cake: Cake | null; categories: Category[]; usedFlavours: string[];
+function CakeForm({ storeId, watermark, photoLimit, cake, categories, usedFlavours, onClose, onSaved }: {
+  storeId: string; watermark?: string; photoLimit: number; cake: Cake | null; categories: Category[]; usedFlavours: string[];
   onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const { confirm, toast } = useFeedback();
@@ -209,7 +211,7 @@ function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, onClose
           continue;
         }
         setBusy(`Uploading photo ${++uploaded} of ${newCount}…`);
-        const { full, thumb } = await makeCakeImages(item.file);
+        const { full, thumb } = await makeCakeImages(item.file, watermark);
         const base = `${storeId}/cakes/${cakeId}/${uid()}`;
         await uploadMedia(`${base}.jpg`, full);
         await uploadMedia(`${base}_t.jpg`, thumb);

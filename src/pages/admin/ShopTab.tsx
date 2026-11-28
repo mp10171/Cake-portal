@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bike, ImagePlus, Images, KeyRound, Lock, Save, Trash2 } from "lucide-react";
+import { Bike, ImagePlus, Images, KeyRound, Lock, Save, ShieldCheck, Trash2 } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
 import { compressImage } from "../../lib/image";
@@ -17,6 +17,7 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
   });
   const [delivery, setDelivery] = useState(!!store.delivery_available);
   const [albumMode, setAlbumMode] = useState(store.menu_mode === "album");
+  const [protect, setProtect] = useState(store.protect_photos !== false);
   const [deliveryNote, setDeliveryNote] = useState(store.delivery_note ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
       tagline: nul(f.tagline), order_note: nul(f.order_note), offer_banner: nul(f.offer_banner),
       delivery_available: delivery, delivery_note: deliveryNote.trim() || null,
       menu_mode: albumMode ? "album" : "menu",
+      protect_photos: protect,
     }).eq("id", store.id);
     setBusy(false);
     if (error) return setErr(errMsg(error));
@@ -151,6 +153,13 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
             <span className="hint">Category-wise photos with minimum kg only — no cake names or prices. Customers send the photo on WhatsApp and you tell them the price.</span>
           </span>
           <span className="switch"><input type="checkbox" checked={albumMode} onChange={(e) => setAlbumMode(e.target.checked)} /><span /></span>
+        </label>
+        <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between", background: protect ? "var(--green-soft)" : undefined }}>
+          <span className="stack" style={{ gap: 0 }}>
+            <span className="row"><ShieldCheck size={18} />Protect my cake photos</span>
+            <span className="hint">Adds your shop name as a watermark on new photos and over all photos on the menu, blocks “Save image”, printing and dragging, and blurs photos when someone tries to capture the screen on a computer. (No website can fully stop phone screenshots — the watermark shows whose design it is.)</span>
+          </span>
+          <span className="switch"><input type="checkbox" checked={protect} onChange={(e) => setProtect(e.target.checked)} /><span /></span>
         </label>
         <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between" }}>
           <span className="stack" style={{ gap: 0 }}>

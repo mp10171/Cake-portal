@@ -618,3 +618,23 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 .chip.special[aria-pressed="true"] { background: var(--butter); color: var(--butter-ink); }
 .folder-tile.special { border: 2px dashed var(--primary); }
 .special-cover { display: grid; place-items: center; align-content: center; gap: 6px; background: linear-gradient(140deg, var(--primary-soft), var(--butter-soft)); color: var(--primary); font-weight: 800; font-size: 14px; }
+
+/* ---------- Photo protection (customer menu; html.protect set by usePhotoProtection) ---------- */
+.gallery-wrap { position: relative; }
+.folder-cover, .fav-card { position: relative; }
+.protect .cake-photo::after, .protect .album-tile::after, .protect .gallery-wrap::after, .protect .folder-cover::after, .protect .fav-card::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background-image: var(--wm); background-repeat: repeat; background-size: 260px 150px;
+}
+.protect .album-meta, .protect .album-badge, .protect .cake-photo .badges, .protect .cake-photo .price-chip { z-index: 2; }
+.protect .gallery-wrap + .dots { position: relative; z-index: 2; }
+.protect img { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+.protect .cake-photo img, .protect .album-tile img, .protect .gallery img, .protect .folder-cover img, .protect .fav-card img { pointer-events: none; }
+.protect body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.protect input, .protect textarea, .protect select { -webkit-user-select: text; user-select: text; }
+.protect.shield .cake-photo img, .protect.shield .album-tile img, .protect.shield .gallery img,
+.protect.shield .folder-cover img, .protect.shield .fav-card img, .protect.shield .cover img { filter: blur(22px) saturate(0.6); transition: filter 0.05s; }
+@media print {
+  .protect body > * { display: none !important; }
+  .protect body::after { content: "Printing this menu is not allowed. Please contact the shop on WhatsApp."; display: block; padding: 40px; font: 700 20px sans-serif; }
+}

@@ -4,6 +4,7 @@ import type { StoreProps } from "./AdminApp";
 import type { Cake, Category } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
 import { makeCakeImages } from "../../lib/image";
+import { watermarkFor } from "../../lib/protect";
 import { formatKg } from "../../lib/format";
 import { mediaUrl } from "../../config";
 import { BADGES, type Badge } from "../../lib/flavours";
@@ -282,7 +283,7 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
           is_visible: true, is_sample: false,
         }).select("id").single();
         if (error) throw error;
-        const { full, thumb } = await makeCakeImages(files[i].file);
+        const { full, thumb } = await makeCakeImages(files[i].file, watermarkFor(store));
         const base = `${store.id}/cakes/${cake.id}/${uid()}`;
         await uploadMedia(`${base}.jpg`, full);
         await uploadMedia(`${base}_t.jpg`, thumb);
@@ -369,7 +370,7 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
     if (!file) return;
     setBusy("Uploading…"); setErr(null);
     try {
-      const { full, thumb } = await makeCakeImages(file);
+      const { full, thumb } = await makeCakeImages(file, watermarkFor(store));
       const base = `${store.id}/cakes/${cake.id}/${uid()}`;
       await uploadMedia(`${base}.jpg`, full);
       await uploadMedia(`${base}_t.jpg`, thumb);

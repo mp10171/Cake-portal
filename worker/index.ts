@@ -2,6 +2,7 @@
 // For /s/<shop> and /s/<shop>/c/<cake> it adds link-preview tags (photo, name, price) so WhatsApp
 // shows the cake photo. Everything else is served straight from the static assets.
 import { formatRupees, injectMeta, matchMenuPath } from "./og";
+import { withSecurityHeaders } from "./security";
 
 interface Env {
   ASSETS: { fetch(req: Request | string): Promise<Response> };
@@ -31,7 +32,7 @@ export default {
     const page = await env.ASSETS.fetch(new Request(new URL("/", url), request));
     if (!page.ok || !env.SUPABASE_URL) return page;
     const html = await page.text();
-    const headers = new Headers(page.headers);
+    const headers = withSecurityHeaders(new Headers(page.headers));
     headers.set("Cache-Control", "public, max-age=120");
     headers.delete("Content-Length");
 
