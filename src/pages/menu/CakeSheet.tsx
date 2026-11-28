@@ -19,23 +19,6 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
   const [slide, setSlide] = useState(0);
-  // "Press & hold to view": photos stay blurred unless a finger/mouse is held on them, so screenshots come out blurred
-  const holdToView = store.protect_photos !== false;
-  const [reveal, setReveal] = useState(false);
-  useEffect(() => {
-    if (!reveal) return;
-    const hide = () => setReveal(false);
-    window.addEventListener("pointerup", hide);
-    window.addEventListener("pointercancel", hide);
-    window.addEventListener("blur", hide);
-    document.addEventListener("visibilitychange", hide);
-    return () => {
-      window.removeEventListener("pointerup", hide);
-      window.removeEventListener("pointercancel", hide);
-      window.removeEventListener("blur", hide);
-      document.removeEventListener("visibilitychange", hide);
-    };
-  }, [reveal]);
   const [shared, setShared] = useState(false);
   const galleryRef = useRef<HTMLDivElement>(null);
   const photos = cake.photos.slice(0, 5);
@@ -88,13 +71,7 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
 
   return (
     <Sheet onClose={onClose} label={cake.name} footer={footer}>
-      <div className={`gallery-wrap${holdToView ? " hold" : ""}${reveal ? " reveal" : ""}`}
-        onPointerDown={holdToView ? () => setReveal(true) : undefined}
-        onTouchEnd={holdToView ? () => setReveal(false) : undefined}
-        onContextMenu={(e) => e.preventDefault()}>
-        {holdToView && !reveal && photos.length > 0 && (
-          <span className="hold-hint" aria-hidden><span>👆 Press &amp; hold to see the cake</span></span>
-        )}
+      <div className="gallery-wrap" onContextMenu={(e) => e.preventDefault()}>
       <div className="gallery" ref={galleryRef} onScroll={onScroll} aria-label="Cake photos — swipe for more">
         {photos.length ? photos.map((p, i) => (
           <img key={p.path} src={mediaUrl(p.path)} alt={`${cake.name} photo ${i + 1} of ${photos.length}`} width={1200} height={1200}
