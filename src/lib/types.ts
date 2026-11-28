@@ -41,7 +41,7 @@ export interface PublicStore {
 }
 
 export type PublicMenu =
-  | { available: true; store: PublicStore; categories: { id: string; name: string }[]; cakes: PublicCake[] }
+  | { available: true; store: PublicStore; categories: { id: string; name: string; parent_id?: string | null }[]; cakes: PublicCake[] }
   | { available: false; store: Pick<PublicStore, "name" | "branch" | "phone" | "logo_path"> };
 
 export type EffectiveStatus = "trial" | "active" | "expired" | "suspended";
@@ -61,7 +61,7 @@ export interface Store extends PublicStore {
   effective_status?: EffectiveStatus;
 }
 
-export interface Category { id: string; store_id: string; name: string; sort_order: number; created_at: string }
+export interface Category { id: string; store_id: string; name: string; sort_order: number; created_at: string; parent_id: string | null }
 
 export interface CakePhoto { id: string; store_id: string; cake_id: string; path: string; thumb_path: string | null; sort_order: number }
 

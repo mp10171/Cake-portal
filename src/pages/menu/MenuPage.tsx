@@ -11,6 +11,8 @@ import CakeBadge from "../../components/CakeBadge";
 import CakeSheet from "./CakeSheet";
 import SpecialOrder from "./SpecialOrder";
 import BasketSheet from "./BasketSheet";
+import AlbumBrowser from "./AlbumBrowser";
+import { childrenOf, pathLabel, subtreeIds } from "../../lib/tree";
 import { basketTotal, loadBasket, saveBasket, type BasketItem } from "../../lib/basket";
 import { waLink } from "../../lib/whatsapp";
 
@@ -164,31 +166,31 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   const [sort, setSort] = useState<Sort>("featured");
   const [open, setOpen] = useState<PublicCake | null>(() => (initialCakeId ? cakes.find((c) => c.id === initialCakeId) ?? null : null));
   const album = store.menu_mode === "album";
-  const catName = (id: string | null) => categories.find((c) => c.id === id)?.name ?? "Cake";
-  const titleOf = (c: PublicCake) => (album ? albumTitle(c, catName(c.category_id)) : c.name);
+  const titleOf = (c: PublicCake) => (album ? albumTitle(c, pathLabel(categories, c.category_id) || "Cake") : c.name);
 
   const usedCats = useMemo(() => {
     const used = new Set(cakes.map((c) => c.category_id));
-    return categories.filter((c) => used.has(c.id));
+    return childrenOf(categories, null).filter((c) => [...subtreeIds(categories, c.id)].some((id) => used.has(id)));
   }, [categories, cakes]);
+  const catIds = useMemo(() => (cat === "all" || cat === "best" ? null : subtreeIds(categories, cat)), [categories, cat]);
 
   const hasBest = useMemo(() => cakes.some((c) => c.badge === "bestseller"), [cakes]);
 
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const out = cakes.filter((c) =>
-      (cat === "all" || (cat === "best" ? c.badge === "bestseller" : c.category_id === cat)) &&
+      (cat === "all" || (cat === "best" ? c.badge === "bestseller" : !!c.category_id && !!catIds?.has(c.category_id))) &&
       (egg === "all" || (egg === "eggless" ? c.is_eggless : !c.is_eggless)) &&
       (!needle || c.name.toLowerCase().includes(needle) || (c.flavour ?? "").toLowerCase().includes(needle) || (c.description ?? "").toLowerCase().includes(needle)),
     );
     if (sort === "price_asc") out.sort((a, b) => a.price_per_kg - b.price_per_kg);
     else if (sort === "price_desc") out.sort((a, b) => b.price_per_kg - a.price_per_kg);
     return out;
-  }, [cakes, cat, q, egg, sort]);
+  }, [cakes, cat, catIds, q, egg, sort]);
 
   const filtered = q || egg !== "all" || cat !== "all";
   const favourites = useMemo(() => cakes.filter((c) => c.badge || c.is_featured).slice(0, 10), [cakes]);
-  const showFavs = !filtered && favourites.length >= 2;
+  const showFavs = !album && !filtered && favourites.length >= 2;
   const total = basketTotal(basket);
   const hello = store.whatsapp ? waLink(store.whatsapp, `Hi ${store.name}${store.branch ? ` (${store.branch})` : ""}, I have a cake inquiry.`) : null;
   const reset = () => { setQ(""); setEgg("all"); setCat("all"); };
@@ -197,7 +199,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
     <>
       <Header store={store} />
 
-      <nav className="sticky-bar" aria-label="Cake categories" style={{ marginTop: 16 }}>
+      {!album && <nav className="sticky-bar" aria-label="Cake categories" style={{ marginTop: 16 }}>
         <div className="chips">
           <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>All cakes</button>
           {hasBest && <button className="chip" aria-pressed={cat === "best"} onClick={() => setCat("best")}>⭐ Best sellers</button>}
@@ -205,7 +207,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
             <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>
           ))}
         </div>
-      </nav>
+      </nav>}
 
       <main className="container">
         <div className="filters" style={album && store.all_eggless ? { display: "none" } : undefined}>
@@ -260,21 +262,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
               action={filtered ? <button className="btn" onClick={reset}>Clear filters</button> : undefined} />
           )
         ) : album ? (
-          // Photo album: grouped by category when "All" is selected
-          (cat === "all" ? usedCats.map((k) => ({ id: k.id, name: k.name, items: list.filter((c) => c.category_id === k.id) }))
-            .concat(list.some((c) => !c.category_id) ? [{ id: "none", name: "More cakes", items: list.filter((c) => !c.category_id) }] : [])
-            : [{ id: cat, name: cat === "best" ? "⭐ Best sellers" : catName(cat), items: list }])
-            .filter((g) => g.items.length)
-            .map((g, gi) => (
-              <section key={g.id} className="album-section" aria-labelledby={`alb-${g.id}`}>
-                <h2 id={`alb-${g.id}`} className="album-head"><span>{g.name}</span><span className="muted small">{g.items.length} photo{g.items.length > 1 ? "s" : ""}</span></h2>
-                <ul className="album-grid">
-                  {g.items.map((c, i) => (
-                    <li key={c.id}><AlbumTile cake={c} title={titleOf(c)} eager={gi === 0 && i < 6} onOpen={() => setOpen(c)} /></li>
-                  ))}
-                </ul>
-              </section>
-            ))
+          <AlbumBrowser store={store} folders={categories} cakes={list} onOpen={setOpen} titleOf={titleOf} />
         ) : (
           <ul className="cake-grid">
             {list.map((c, i) => (
@@ -312,22 +300,6 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
 
 export function albumTitle(c: PublicCake, categoryName: string): string {
   return c.code ? `${categoryName} · ${c.code}` : categoryName;
-}
-
-/** Album tile: photo first, with only the design code and minimum weight. */
-function AlbumTile({ cake, title, onOpen, eager }: { cake: PublicCake; title: string; onOpen: () => void; eager: boolean }) {
-  const photo = cake.photos[0];
-  const src = mediaUrl(photo?.thumb ?? photo?.path);
-  return (
-    <button className="album-tile" onClick={onOpen} aria-label={`${title}, minimum ${formatKg(cake.min_weight_kg)} kg`}>
-      {src ? <img src={src} alt="" width={480} height={480} loading={eager ? "eager" : "lazy"} decoding="async" /> : <div className="ph-fallback"><CakeSlice size={36} /></div>}
-      {cake.badge && <span className="album-badge"><CakeBadge badge={cake.badge} /></span>}
-      <span className="album-meta">
-        {cake.code && <span className="album-code">{cake.code}</span>}
-        <span className="album-min">Min {formatKg(cake.min_weight_kg)} kg</span>
-      </span>
-    </button>
-  );
 }
 
 function CakeCard({ cake, onOpen, eager }: { cake: PublicCake; onOpen: () => void; eager: boolean }) {

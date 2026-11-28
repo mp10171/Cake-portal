@@ -9,6 +9,8 @@ import { mediaUrl, PLANS } from "../../config";
 import EggTag from "../../components/EggTag";
 import CakeBadge from "../../components/CakeBadge";
 import { BADGES, FLAVOURS, type Badge } from "../../lib/flavours";
+import { pathLabel } from "../../lib/tree";
+import { FolderSelect } from "./AlbumTab";
 import Sheet from "../../components/Sheet";
 import EmptyState from "../../components/EmptyState";
 import { useFeedback } from "../../components/Feedback";
@@ -39,7 +41,7 @@ export default function CakesTab({ store, go }: StoreProps) {
     else toast(c.is_visible ? `“${c.name}” hidden from menu` : `“${c.name}” is now on the menu`);
   }
 
-  const catName = (id: string | null) => cats.find((c) => c.id === id)?.name ?? "Uncategorised";
+  const catName = (id: string | null) => pathLabel(cats, id) || "Uncategorised";
   const shown = (cakes ?? []).filter((c) => !filter || c.name.toLowerCase().includes(filter.toLowerCase()));
 
   return (
@@ -295,10 +297,7 @@ function CakeForm({ storeId, photoLimit, cake, categories, usedFlavours, allEggl
             </select>
           </label>
           <label className="field"><span>Category</span>
-            <select className="input" value={f.category_id} onChange={(e) => set("category_id", e.target.value)}>
-              <option value="">Uncategorised</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+            <FolderSelect cats={categories} value={f.category_id} onChange={(v) => set("category_id", v)} allowNone />
           </label>
           <label className="field"><span>Flavour</span>
             {customFlavour ? (

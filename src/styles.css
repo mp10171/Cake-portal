@@ -584,3 +584,31 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 .album-meta { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 4px; padding: 18px 6px 6px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); color: #fff; font-size: 12px; font-weight: 800; line-height: 1.2; }
 .album-code { background: rgba(255, 255, 255, 0.92); color: #3a221c; padding: 1px 7px; border-radius: 999px; }
 .album-min { margin-left: auto; white-space: nowrap; }
+
+/* ---------- Folder album (customer) ---------- */
+.album-browser { margin-top: 8px; }
+.welcome { text-align: center; padding: 20px 12px 14px; display: grid; gap: 4px; }
+.welcome-hi { font-weight: 700; color: var(--primary); }
+.welcome-q { font-size: clamp(26px, 7vw, 34px); font-weight: 800; }
+.welcome-select { margin-top: 10px; font-weight: 800; font-size: 18px; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 12px 0 14px; position: sticky; top: 0; z-index: 15; padding: 8px 0; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.crumb { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 15px; cursor: pointer; color: var(--text); }
+.crumb.current { border-color: transparent; background: var(--text); color: var(--bg); cursor: default; }
+.folder-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 680px) { .folder-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+@media (min-width: 980px) { .folder-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.folder-tile { position: relative; display: flex; flex-direction: column; width: 100%; padding: 0; text-align: left; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform 0.2s var(--ease), box-shadow 0.2s; }
+.folder-tile:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.folder-tile:active { transform: scale(0.97); }
+.folder-tile.hl { border: 2px solid var(--butter); }
+.folder-cover { display: block; aspect-ratio: 4 / 3; background: var(--surface-2); }
+.folder-cover img, .folder-cover .ph-fallback { width: 100%; height: 100%; object-fit: cover; }
+.folder-body { display: grid; gap: 2px; padding: 10px 40px 12px 12px; }
+.folder-name { font-weight: 800; font-size: 17px; line-height: 1.2; }
+.folder-count { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.folder-go { position: absolute; right: 10px; bottom: 14px; color: var(--primary); }
+@media (max-width: 600px) {
+  .folder-row { flex-wrap: wrap; row-gap: 0; }
+  .folder-row .li-btn { flex: 1 1 100%; }
+  .folder-row .folder-actions { width: 100%; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 4px; }
+}

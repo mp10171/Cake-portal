@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { CakeSlice, EyeOff, ImagePlus, Images, RefreshCw, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, CakeSlice, ChevronRight, EyeOff, FolderPlus, Folder, Home, ImagePlus, Images, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import type { Cake, Category } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
@@ -7,6 +7,7 @@ import { makeCakeImages } from "../../lib/image";
 import { formatKg } from "../../lib/format";
 import { mediaUrl } from "../../config";
 import { BADGES, type Badge } from "../../lib/flavours";
+import { childrenOf, depthOf, flatTree, MAX_DEPTH, pathLabel, pathOf, subtreeIds, SUGGESTED_FOLDERS, type TemplateNode } from "../../lib/tree";
 import Sheet from "../../components/Sheet";
 import EmptyState from "../../components/EmptyState";
 import CakeBadge from "../../components/CakeBadge";
@@ -14,27 +15,108 @@ import { useFeedback } from "../../components/Feedback";
 
 const WEIGHTS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 const MAX_BATCH = 30;
+const norm = (s: string) => s.toLowerCase().replace(/\bcakes?\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
-/** Photo-album mode: category-wise cake photos with a minimum kg. No names, prices or flavours. */
-export default function AlbumTab({ store, go }: StoreProps) {
+/** Photo-album mode: folders (up to 4 levels) of cake photos, each with a minimum kg. No names, prices or flavours. */
+export default function AlbumTab({ store }: StoreProps) {
   const [cakes, setCakes] = useState<Cake[] | null>(null);
   const [cats, setCats] = useState<Category[]>([]);
-  const [adding, setAdding] = useState<string | null>(null); // category id to preselect, or "" for none
+  const [folder, setFolder] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Cake | null>(null);
+  const [naming, setNaming] = useState<{ id?: string; parent: string | null; name: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   const { toast, confirm } = useFeedback();
 
   const load = useCallback(async () => {
     const [c, k] = await Promise.all([
       supabase.from("cakes").select("*, cake_photos(*)").eq("store_id", store.id).order("created_at", { ascending: false }),
-      supabase.from("categories").select("*").eq("store_id", store.id).order("sort_order"),
+      supabase.from("categories").select("*").eq("store_id", store.id).order("sort_order").order("created_at"),
     ]);
     if (c.error) return toast(errMsg(c.error), "err");
     setCakes((c.data as Cake[]).map((x) => ({ ...x, cake_photos: (x.cake_photos ?? []).sort((a, b) => a.sort_order - b.sort_order) })));
     setCats((k.data as Category[]) ?? []);
   }, [store.id, toast]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (folder && cats.length && !cats.some((c) => c.id === folder)) setFolder(null); }, [cats, folder]);
 
+  const real = useMemo(() => (cakes ?? []).filter((c) => !c.is_sample), [cakes]);
   const samples = (cakes ?? []).filter((c) => c.is_sample);
+  const crumbs = pathOf(cats, folder);
+  const depth = depthOf(cats, folder);
+  const subfolders = childrenOf(cats, folder);
+  const photos = real.filter((c) => (c.category_id ?? null) === folder);
+  const countIn = (id: string) => { const ids = subtreeIds(cats, id); return real.filter((c) => c.category_id && ids.has(c.category_id)).length; };
+  const coverIn = (id: string) => { const ids = subtreeIds(cats, id); const p = real.find((c) => c.category_id && ids.has(c.category_id) && c.cake_photos?.[0])?.cake_photos?.[0]; return p ? mediaUrl(p.thumb_path ?? p.path) : undefined; };
+
+  async function saveFolder() {
+    if (!naming || !naming.name.trim()) return;
+    setBusy(true);
+    const name = naming.name.trim().slice(0, 40);
+    const res = naming.id
+      ? await supabase.from("categories").update({ name }).eq("id", naming.id)
+      : await supabase.from("categories").insert({ store_id: store.id, name, parent_id: naming.parent, sort_order: childrenOf(cats, naming.parent).length + 1 });
+    setBusy(false);
+    if (res.error) return toast(errMsg(res.error), "err");
+    toast(naming.id ? "Folder renamed" : `Folder “${name}” created`);
+    setNaming(null);
+    void load();
+  }
+
+  async function move(f: Category, dir: -1 | 1) {
+    const sib = childrenOf(cats, f.parent_id);
+    const i = sib.findIndex((x) => x.id === f.id), j = i + dir;
+    if (j < 0 || j >= sib.length) return;
+    const next = [...sib];
+    [next[i], next[j]] = [next[j], next[i]];
+    await Promise.all(next.map((c, idx) => supabase.from("categories").update({ sort_order: idx + 1 }).eq("id", c.id)));
+    void load();
+  }
+
+  async function removeFolder(f: Category) {
+    const subs = subtreeIds(cats, f.id).size - 1;
+    const n = countIn(f.id);
+    const ok = await confirm({
+      title: `Delete folder “${f.name}”?`,
+      message: `${subs ? `Its ${subs} sub-folder${subs > 1 ? "s" : ""} will also be deleted. ` : ""}${n ? `${n} photo${n > 1 ? "s" : ""} inside will stay in your album without a folder (you can move or delete them).` : "It has no photos."}`,
+      confirmLabel: "Delete folder", danger: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from("categories").delete().eq("id", f.id);
+    if (error) return toast(errMsg(error), "err");
+    toast("Folder deleted");
+    void load();
+  }
+
+  async function createSuggested() {
+    setBusy(true);
+    try {
+      let created = 0;
+      const ensure = async (nodes: TemplateNode[], parent: string | null, existing: Category[]) => {
+        for (let i = 0; i < nodes.length; i++) {
+          const node = nodes[i];
+          let match = childrenOf(existing, parent).find((c) => norm(c.name) === norm(node.name));
+          if (!match) {
+            const { data, error } = await supabase.from("categories")
+              .insert({ store_id: store.id, name: node.name, parent_id: parent, sort_order: 100 + i }).select("*").single();
+            if (error) throw error;
+            match = data as Category;
+            existing.push(match);
+            created++;
+          }
+          if (node.children) await ensure(node.children, match.id, existing);
+        }
+      };
+      await ensure(SUGGESTED_FOLDERS, null, [...cats]);
+      toast(created ? `${created} folders created — now add photos` : "All suggested folders already exist");
+      void load();
+    } catch (e) {
+      toast(errMsg(e), "err");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function removeSamples() {
     const ok = await confirm({ title: `Remove ${samples.length} starter sample cakes?`, message: "These came with the template and have no photos. Your own photos are not affected.", confirmLabel: "Remove", danger: true });
     if (!ok) return;
@@ -44,22 +126,29 @@ export default function AlbumTab({ store, go }: StoreProps) {
     void load();
   }
 
-  const groups = [
-    ...cats.map((c) => ({ id: c.id, name: c.name, items: (cakes ?? []).filter((x) => x.category_id === c.id && !x.is_sample) })),
-    { id: "", name: "No category", items: (cakes ?? []).filter((x) => !x.category_id && !x.is_sample) },
-  ];
-  const total = groups.reduce((n, g) => n + g.items.length, 0);
-
   return (
     <section className="stack">
       <div className="page-head">
         <h1 className="h1">Cake album</h1>
-        <button className="btn sm" onClick={() => go("categories")}>Categories</button>
-        <button className="btn primary" onClick={() => setAdding(cats[0]?.id ?? "")}><ImagePlus size={18} />Add photos</button>
       </div>
-      <p className="muted">Customers see your photos category-wise with the design code and minimum kg, and send the photo to you on WhatsApp. No names or prices are shown.</p>
 
-      {samples.length > 0 && (
+      <nav className="crumbs" aria-label="Folder path" style={{ margin: 0 }}>
+        <button className="crumb" onClick={() => setFolder(null)}><Home size={16} />Album</button>
+        {crumbs.map((c, i) => (
+          <span key={c.id} className="row" style={{ gap: 4 }}>
+            <ChevronRight size={16} className="muted" />
+            {i < crumbs.length - 1 ? <button className="crumb" onClick={() => setFolder(c.id)}>{c.name}</button> : <strong className="crumb current">{c.name}</strong>}
+          </span>
+        ))}
+      </nav>
+
+      <div className="row wrap">
+        {depth < MAX_DEPTH && <button className="btn" onClick={() => setNaming({ parent: folder, name: "" })}><FolderPlus size={18} />New {folder ? "sub-folder" : "folder"}</button>}
+        {folder && <button className="btn primary" onClick={() => setAdding(true)}><ImagePlus size={18} />Add photos here</button>}
+        {!folder && <button className="btn ghost" onClick={createSuggested} disabled={busy}><Sparkles size={18} />{busy ? "Creating…" : "Suggested folders"}</button>}
+      </div>
+
+      {samples.length > 0 && !folder && (
         <div className="banner butter row wrap">
           <span style={{ flex: 1 }}>{samples.length} starter sample cakes (without photos) are hidden in album mode.</span>
           <button className="btn sm" onClick={removeSamples}><Trash2 size={16} />Remove them</button>
@@ -67,44 +156,84 @@ export default function AlbumTab({ store, go }: StoreProps) {
       )}
 
       {!cakes ? (
-        <div className="album-grid">{Array.from({ length: 6 }, (_, i) => <div key={i} className="skel" style={{ aspectRatio: "1 / 1", borderRadius: 14 }} />)}</div>
-      ) : total === 0 ? (
-        <div className="card"><EmptyState icon={<Images size={30} />} title="Your album is empty" text="Add photos of your cakes. Choose a category and a minimum weight, then pick many photos at once."
-          action={<button className="btn primary" onClick={() => setAdding(cats[0]?.id ?? "")}><ImagePlus size={18} />Add photos</button>} /></div>
+        <div className="list">{[1, 2, 3].map((i) => <div key={i} className="skel" style={{ height: 76, borderRadius: 16 }} />)}</div>
       ) : (
-        groups.filter((g) => g.items.length || g.id).map((g) => (
-          <div key={g.id || "none"} className="card pad stack tight">
-            <div className="row between">
-              <h2 className="h3">{g.name} <span className="muted small">· {g.items.length}</span></h2>
-              {g.id && <button className="btn sm ghost" onClick={() => setAdding(g.id)}><ImagePlus size={16} />Add</button>}
+        <>
+          {!folder && cats.length === 0 && (
+            <div className="card"><EmptyState icon={<Images size={30} />} title="Create your folders" text="Folders are the types of cake customers choose from — e.g. Birthday cake › Boy. Start with our suggested folders or make your own."
+              action={<div className="row wrap" style={{ justifyContent: "center" }}><button className="btn primary" onClick={createSuggested} disabled={busy}><Sparkles size={18} />Use suggested folders</button><button className="btn" onClick={() => setNaming({ parent: null, name: "" })}><FolderPlus size={18} />New folder</button></div>} /></div>
+          )}
+
+          {subfolders.length > 0 && (
+            <ul className="list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+              {subfolders.map((f, i) => {
+                const cover = coverIn(f.id);
+                const kids = childrenOf(cats, f.id).length;
+                return (
+                  <li key={f.id} className="card list-item folder-row">
+                    <button className="li-btn" onClick={() => setFolder(f.id)} aria-label={`Open folder ${f.name}`}>
+                      {cover ? <img className="thumb" src={cover} alt="" width={64} height={64} loading="lazy" /> : <span className="thumb"><Folder size={26} /></span>}
+                      <span className="li-main">
+                        <span className="li-title">{f.name}</span>
+                        <span className="small muted">{kids ? `${kids} sub-folder${kids > 1 ? "s" : ""} · ` : ""}{countIn(f.id)} photo{countIn(f.id) === 1 ? "" : "s"}</span>
+                      </span>
+                      <ChevronRight size={20} className="muted" />
+                    </button>
+                    <div className="row folder-actions" style={{ gap: 0 }}>
+                      <button className="btn icon-btn ghost" aria-label={`Move ${f.name} up`} disabled={i === 0} onClick={() => move(f, -1)}><ArrowUp size={18} /></button>
+                      <button className="btn icon-btn ghost" aria-label={`Move ${f.name} down`} disabled={i === subfolders.length - 1} onClick={() => move(f, 1)}><ArrowDown size={18} /></button>
+                      <button className="btn icon-btn ghost" aria-label={`Rename ${f.name}`} onClick={() => setNaming({ id: f.id, parent: f.parent_id, name: f.name })}><Pencil size={18} /></button>
+                      <button className="btn icon-btn ghost danger" aria-label={`Delete ${f.name}`} onClick={() => removeFolder(f)}><Trash2 size={18} /></button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {(folder || photos.length > 0) && (
+            <div className="card pad stack tight">
+              <div className="row between"><h2 className="h3">{folder ? `Photos in ${crumbs.at(-1)?.name}` : "Photos without a folder"} <span className="muted small">· {photos.length}</span></h2>
+                {folder && <button className="btn sm ghost" onClick={() => setAdding(true)}><ImagePlus size={16} />Add</button>}</div>
+              {photos.length === 0 ? <p className="small muted">No photos here yet. {subfolders.length ? "Open a sub-folder above, or add photos directly to this folder." : "Tap “Add photos here”."}</p> : (
+                <ul className="album-grid">
+                  {photos.map((c) => {
+                    const p = c.cake_photos?.[0];
+                    return (
+                      <li key={c.id}>
+                        <button className="album-tile" onClick={() => setEditing(c)} aria-label={`Edit ${c.code ?? "photo"}`} style={!c.is_visible ? { opacity: 0.5 } : undefined}>
+                          {p ? <img src={mediaUrl(p.thumb_path ?? p.path)} alt="" loading="lazy" width={240} height={240} /> : <div className="ph-fallback"><CakeSlice size={28} /></div>}
+                          {c.badge && <span className="album-badge"><CakeBadge badge={c.badge} /></span>}
+                          <span className="album-meta">
+                            {c.code && <span className="album-code">{c.code}</span>}
+                            <span className="album-min">{!c.is_visible ? <EyeOff size={14} /> : `Min ${formatKg(c.min_weight_kg)} kg`}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
-            {g.items.length === 0 ? <p className="small muted">No photos yet.</p> : (
-              <ul className="album-grid">
-                {g.items.map((c) => {
-                  const p = c.cake_photos?.[0];
-                  return (
-                    <li key={c.id}>
-                      <button className="album-tile" onClick={() => setEditing(c)} aria-label={`Edit ${c.code ?? "photo"}`} style={!c.is_visible ? { opacity: 0.5 } : undefined}>
-                        {p ? <img src={mediaUrl(p.thumb_path ?? p.path)} alt="" loading="lazy" width={240} height={240} /> : <div className="ph-fallback"><CakeSlice size={28} /></div>}
-                        {c.badge && <span className="album-badge"><CakeBadge badge={c.badge} /></span>}
-                        <span className="album-meta">
-                          {c.code && <span className="album-code">{c.code}</span>}
-                          <span className="album-min">{!c.is_visible ? <EyeOff size={14} /> : `Min ${formatKg(c.min_weight_kg)} kg`}</span>
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        ))
+          )}
+        </>
       )}
 
-      {adding !== null && (
-        <AddPhotos store={store} cats={cats} initialCat={adding} onClose={() => setAdding(null)}
-          onDone={(n, failed) => { setAdding(null); toast(failed ? `${n} photos added, ${failed} failed` : `${n} photo${n > 1 ? "s" : ""} added to your album`, failed ? "err" : "ok"); void load(); }}
-          goCategories={() => { setAdding(null); go("categories"); }} />
+      {naming && (
+        <Sheet onClose={() => setNaming(null)} label={naming.id ? "Rename folder" : "New folder"}
+          footer={<button className="btn primary lg block" disabled={busy || !naming.name.trim()} onClick={saveFolder}>{naming.id ? "Save name" : "Create folder"}</button>}>
+          <form className="sheet-body stack" onSubmit={(e) => { e.preventDefault(); void saveFolder(); }}>
+            <h2 className="h2">{naming.id ? "Rename folder" : naming.parent ? `New folder in ${pathLabel(cats, naming.parent)}` : "New folder"}</h2>
+            <label className="field"><span>Folder name</span>
+              <input className="input" autoFocus maxLength={40} value={naming.name} onChange={(e) => setNaming({ ...naming, name: e.target.value })} placeholder={naming.parent ? "e.g. Boy, Girl, 3D cake" : "e.g. Birthday cake, Engagement"} />
+            </label>
+            <p className="hint">Customers will see this name as a choice. Folders can go {MAX_DEPTH} levels deep.</p>
+          </form>
+        </Sheet>
+      )}
+      {adding && folder && (
+        <AddPhotos store={store} cats={cats} initialCat={folder} onClose={() => setAdding(false)}
+          onDone={(n, failed) => { setAdding(false); toast(failed ? `${n} photos added, ${failed} failed` : `${n} photo${n > 1 ? "s" : ""} added`, failed ? "err" : "ok"); void load(); }} />
       )}
       {editing && (
         <EditPhoto store={store} cake={editing} cats={cats} onClose={() => setEditing(null)}
@@ -116,9 +245,9 @@ export default function AlbumTab({ store, go }: StoreProps) {
 
 type Pending = { key: string; file: File; preview: string };
 
-function AddPhotos({ store, cats, initialCat, onClose, onDone, goCategories }: {
+function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
   store: StoreProps["store"]; cats: Category[]; initialCat: string;
-  onClose: () => void; onDone: (n: number, failed: number) => void; goCategories: () => void;
+  onClose: () => void; onDone: (n: number, failed: number) => void;
 }) {
   const [catId, setCatId] = useState(initialCat);
   const [minKg, setMinKg] = useState("1");
@@ -141,7 +270,7 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone, goCategories }: {
   async function upload() {
     setErr(null);
     if (!files.length) return setErr("Choose at least one photo");
-    const catName = cats.find((c) => c.id === catId)?.name ?? "Cake";
+    const catName = pathLabel(cats, catId) || "Cake";
     let ok = 0, failed = 0;
     for (let i = 0; i < files.length; i++) {
       setProgress(`Uploading ${i + 1} of ${files.length}…`);
@@ -175,14 +304,10 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone, goCategories }: {
       footer={<button className="btn primary lg block" disabled={!!progress || !files.length} onClick={upload}><ImagePlus size={20} />{progress ?? `Add ${files.length || ""} photo${files.length === 1 ? "" : "s"}`}</button>}>
       <div className="sheet-body stack">
         <h2 className="h2">Add photos</h2>
-        {cats.length === 0 ? (
-          <p className="banner info">Create categories first (e.g. Birthday, Anniversary). <button className="btn sm" onClick={goCategories}>Open Categories</button></p>
-        ) : (
+        {(
           <div className="grid-2 collapse">
-            <label className="field"><span>Category</span>
-              <select className="input" value={catId} onChange={(e) => setCatId(e.target.value)}>
-                {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+            <label className="field"><span>Folder</span>
+              <FolderSelect cats={cats} value={catId} onChange={setCatId} />
             </label>
             <label className="field"><span>Minimum weight</span>
               <select className="input" value={minKg} onChange={(e) => setMinKg(e.target.value)}>
@@ -203,7 +328,7 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone, goCategories }: {
           <input type="file" accept="image/*" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
           <ImagePlus size={28} />
           <span>Drop photos here or <u>tap to choose</u> — many at once</span>
-          <span className="xs" style={{ fontWeight: 400 }}>Each photo gets a design code ({(cats.find((c) => c.id === catId)?.name ?? "D").replace(/[^A-Za-z]/g, "").charAt(0).toUpperCase() || "D"}-1, -2 …). Use only your own photos.</span>
+          <span className="xs" style={{ fontWeight: 400 }}>Each photo gets a design code ({(pathOf(cats, catId)[0]?.name ?? "D").replace(/[^A-Za-z]/g, "").charAt(0).toUpperCase() || "D"}-1, -2 …). Use only your own photos.</span>
         </label>
         {files.length > 0 && (
           <ul className="album-grid">
@@ -238,7 +363,7 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
 
   async function save() {
     setBusy("Saving…"); setErr(null);
-    const catName = cats.find((c) => c.id === catId)?.name ?? "Cake";
+    const catName = pathLabel(cats, catId || null) || "Cake";
     const { error } = await supabase.from("cakes").update({
       category_id: catId || null, min_weight_kg: Number(minKg), badge: badge || null, is_visible: visible,
       is_eggless: store.all_eggless ? true : eggless, name: `${catName} ${cake.code ?? ""}`.trim(),
@@ -294,11 +419,8 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
           </label>
         </div>
         <div className="grid-2 collapse">
-          <label className="field"><span>Category</span>
-            <select className="input" value={catId} onChange={(e) => setCatId(e.target.value)}>
-              <option value="">No category</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
+          <label className="field"><span>Folder</span>
+            <FolderSelect cats={cats} value={catId} onChange={setCatId} allowNone />
           </label>
           <label className="field"><span>Minimum weight</span>
             <select className="input" value={minKg} onChange={(e) => setMinKg(e.target.value)}>
@@ -326,5 +448,17 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
         {err && <p className="banner err" role="alert">{err}</p>}
       </div>
     </Sheet>
+  );
+}
+
+/** <select> with the whole folder tree, indented by level. */
+export function FolderSelect({ cats, value, onChange, allowNone }: { cats: Category[]; value: string; onChange: (v: string) => void; allowNone?: boolean }) {
+  return (
+    <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
+      {allowNone && <option value="">No folder</option>}
+      {flatTree(cats).map(({ folder, depth }) => (
+        <option key={folder.id} value={folder.id}>{"\u00a0\u00a0\u00a0".repeat(depth - 1)}{depth > 1 ? "└ " : ""}{folder.name}</option>
+      ))}
+    </select>
   );
 }

@@ -268,6 +268,39 @@ begin
 end $$;
 reset role;
 
+-- nested folders: depth limit, no cycles, root-letter codes, parent on menu
+do $$
+declare root uuid; boy uuid; l3 uuid; l4 uuid; n int;
+begin
+  select id into root from public.categories where store_id = '10000000-0000-0000-0000-00000000000a' and name = 'Birthday';
+  insert into public.categories (store_id, name, parent_id) values ('10000000-0000-0000-0000-00000000000a', 'Boy', root) returning id into boy;
+  insert into public.categories (store_id, name, parent_id) values ('10000000-0000-0000-0000-00000000000a', 'Cartoon', boy) returning id into l3;
+  insert into public.categories (store_id, name, parent_id) values ('10000000-0000-0000-0000-00000000000a', 'Superhero', l3) returning id into l4;
+  begin
+    insert into public.categories (store_id, name, parent_id) values ('10000000-0000-0000-0000-00000000000a', 'Too deep', l4);
+    assert false, '5th level must be rejected';
+  exception when check_violation then null; end;
+  begin
+    update public.categories set parent_id = l4 where id = root;
+    assert false, 'cycle must be rejected';
+  exception when check_violation then null; end;
+  begin
+    insert into public.categories (store_id, name, parent_id) values ('10000000-0000-0000-0000-00000000000b', 'Cross-store', root);
+    assert false, 'parent from another store must be rejected';
+  exception when foreign_key_violation then null; end;
+  -- deleting Boy removes its sub-folders
+  delete from public.categories where id = boy;
+  select count(*) into n from public.categories where id in (l3, l4);
+  assert n = 0, 'sub-folders deleted with parent';
+end $$;
+do $$
+declare root uuid; sub uuid;
+begin
+  select id into root from public.categories where store_id = '10000000-0000-0000-0000-00000000000b' and name = 'Birthday';
+  insert into public.categories (store_id, name, parent_id) values ('10000000-0000-0000-0000-00000000000b', 'Girl', root) returning id into sub;
+  assert exists (select 1 from jsonb_array_elements(public.get_public_menu('test-b') -> 'categories') c where c ->> 'parent_id' = root::text), 'parent_id on menu';
+end $$;
+
 -- one-time plan payment: applied exactly once, owners/anon cannot call it
 insert into public.payments (store_id, razorpay_payment_id, razorpay_order_id, amount_paise, status, plan)
 values ('10000000-0000-0000-0000-00000000000b', 'pay_TEST1', 'order_TEST1', 49900, 'captured', 'basic_monthly');
