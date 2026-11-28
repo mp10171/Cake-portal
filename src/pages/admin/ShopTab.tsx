@@ -157,7 +157,7 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
         <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between", background: protect ? "var(--green-soft)" : undefined }}>
           <span className="stack" style={{ gap: 0 }}>
             <span className="row"><ShieldCheck size={18} />Protect my cake photos</span>
-            <span className="hint">Adds your shop name as a watermark on new photos and over all photos on the menu, blocks “Save image”, printing and dragging, and blurs photos when someone tries to capture the screen on a computer. (No website can fully stop phone screenshots — the watermark shows whose design it is.)</span>
+            <span className="hint">Photos on the menu stay blurred and are shown clearly only while the customer presses &amp; holds on them, so normal screenshots come out blurred. Also adds your shop name as a watermark, and blocks “Save image”, printing and dragging.</span>
           </span>
           <span className="switch"><input type="checkbox" checked={protect} onChange={(e) => setProtect(e.target.checked)} /><span /></span>
         </label>
