@@ -137,7 +137,11 @@ How billing works:
    - **Never** add the service_role key here. The build stops with an error if a `VITE_` variable contains one.
 5. Click **Deploy**.
 
-`public/_redirects` sends every path (`/s/slug`, `/admin`, …) to the SPA. `public/_headers` makes hashed assets cache for a year.
+Cloudflare may create the project as a **Worker** (with static assets) instead of a classic Pages site. Both work:
+- **Worker:** `wrangler.jsonc` sets `not_found_handling: "single-page-application"`, so `/s/slug`, `/admin` and `/superadmin` all load the app. Use build command `npm run build` and deploy command `npx wrangler deploy`. Add the `VITE_*` variables under **Settings → Build → Variables and secrets**. These are build variables; runtime variables are not used by the website.
+- **Pages:** Pages serves `index.html` for unknown paths automatically, because there is no `404.html`.
+
+`public/_headers` makes hashed assets cache for a year.
 
 `.npmrc` sets `legacy-peer-deps=true` because of an npm resolver bug with the test runner's optional peer dependencies. Keep it.
 
