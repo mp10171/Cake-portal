@@ -28,7 +28,7 @@ export function cakeInquiryText(
 
 export function specialInquiryText(
   store: StoreLike,
-  f: { name?: string; occasion?: string; kg?: number | null; neededOn?: string; design?: string; eggless?: boolean | null },
+  f: { name?: string; occasion?: string; kg?: number | null; neededOn?: string; design?: string; eggless?: boolean | null; photoUrl?: string | null },
 ): string {
   return [
     `*Special order cake – ${storeTitle(store)}*`,
@@ -37,6 +37,7 @@ export function specialInquiryText(
     ...(f.eggless == null ? [] : [`Type: ${f.eggless ? "Eggless" : "With egg"}`]),
     `Needed on: ${f.neededOn ? formatDate(f.neededOn) : "-"}`,
     `Design idea: ${f.design?.trim() || "-"}`,
+    ...(f.photoUrl ? [`Reference photo: ${f.photoUrl}`] : []),
     `Name: ${f.name?.trim() || "-"}`,
   ].join("\n");
 }

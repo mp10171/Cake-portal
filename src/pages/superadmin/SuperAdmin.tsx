@@ -329,6 +329,7 @@ function QrSheet({ row, onClose }: { row: Row; onClose: () => void }) {
 function RegisterView({ onCreated }: { onCreated: (c: Credentials) => void }) {
   const [f, setF] = useState({ name: "", branch: "", city: "", owner_name: "", owner_email: "", owner_mobile: "", owner_whatsapp: "", plan: "basic_monthly" as PlanCode, trial_days: "14" });
   const [sameWa, setSameWa] = useState(true);
+  const [allEggless, setAllEggless] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -347,7 +348,7 @@ function RegisterView({ onCreated }: { onCreated: (c: Credentials) => void }) {
     try {
       const res = await invokeFn<Credentials>("create-store", {
         name: f.name.trim(), branch: f.branch.trim(), city: f.city.trim(), owner_name: f.owner_name.trim(), owner_email: ownerEmail,
-        owner_mobile: mobile, owner_whatsapp: wa, plan: f.plan, trial_days: Number(f.trial_days),
+        owner_mobile: mobile, owner_whatsapp: wa, plan: f.plan, trial_days: Number(f.trial_days), all_eggless: allEggless,
       });
       onCreated(res);
     } catch (e2) {
@@ -368,6 +369,7 @@ function RegisterView({ onCreated }: { onCreated: (c: Credentials) => void }) {
           <label className="field"><span>Branch / area</span><input className="input" maxLength={80} value={f.branch} onChange={(e) => set("branch", e.target.value)} placeholder="e.g. Satellite" /></label>
           <label className="field"><span>City</span><input className="input" maxLength={60} value={f.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Ahmedabad" /></label>
         </div>
+        <label className="check"><input type="checkbox" checked={allEggless} onChange={(e) => setAllEggless(e.target.checked)} />100% eggless shop (all cakes eggless)</label>
         <h2 className="h3" style={{ marginTop: 8 }}>Owner</h2>
         <div className="grid-2 collapse">
           <label className="field"><span>Owner name</span><input className="input" maxLength={80} value={f.owner_name} onChange={(e) => set("owner_name", e.target.value)} autoComplete="off" /></label>

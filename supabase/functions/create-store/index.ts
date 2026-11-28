@@ -1,4 +1,4 @@
-// POST (super admin only) { name, branch?, city?, owner_name, owner_email?, owner_mobile, owner_whatsapp?, plan, trial_days }
+// POST (super admin only) { name, branch?, city?, owner_name, owner_email?, owner_mobile, owner_whatsapp?, plan, trial_days, all_eggless? }
 // Creates: auth user with supabase.auth.admin.createUser (email + random password, email_confirm: true),
 // store row (status "trial"), store_members link. Returns the login email and password ONCE.
 // If owner_email is empty, a login email "<slug>@LOGIN_EMAIL_DOMAIN" is generated.
@@ -29,6 +29,7 @@ Deno.serve(async (req) => {
     const plan = PLANS.includes(body.plan) ? body.plan : "basic_monthly";
     const trialDays = Math.max(0, Math.min(90, Math.floor(Number(body.trial_days ?? 14)) || 0));
     const ownerEmail = String(body.owner_email ?? "").trim().toLowerCase() || null;
+    const allEggless = body.all_eggless !== false; // default: 100% eggless shop
     if (ownerEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) || ownerEmail.length > 254)) throw new HttpError(400, "Enter a valid login email");
 
     if (!name || name.length > 80) throw new HttpError(400, "Store name is required (max 80 characters)");
@@ -69,6 +70,7 @@ Deno.serve(async (req) => {
       owner_whatsapp: ownerWhatsapp,
       owner_email: loginId,
       whatsapp: ownerWhatsapp, // customer inquiries go here until the owner changes it
+      all_eggless: allEggless,
       status: "trial",
       plan,
       trial_ends_at: paidUntil,

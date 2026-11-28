@@ -13,3 +13,7 @@ verify_jwt = true
 
 [functions.reset-store-password]
 verify_jwt = true
+
+[functions.special-photo]
+# Called by customers (no login); the function enforces its own limits.
+verify_jwt = false

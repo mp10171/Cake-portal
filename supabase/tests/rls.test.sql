@@ -74,6 +74,11 @@ begin
   exception when insufficient_privilege then null; end;
 
   begin
+    perform 1 from public.special_uploads limit 1;
+    assert false, 'anon cannot read special_uploads';
+  exception when insufficient_privilege then null; end;
+
+  begin
     perform owner_email from public.stores limit 1;
     assert false, 'anon must not read owner_email';
   exception when insufficient_privilege then null; end;
@@ -160,6 +165,19 @@ begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+
+-- all-eggless store: every cake becomes eggless and stays eggless
+update public.stores set all_eggless = true where slug = 'test-a';
+do $$
+begin
+  assert not exists (select 1 from public.cakes where store_id = '10000000-0000-0000-0000-00000000000a' and not is_eggless), 'existing cakes made eggless';
+end $$;
+insert into public.cakes (store_id, name, price_per_kg, is_eggless) values ('10000000-0000-0000-0000-00000000000a', 'Egg try', 100, false);
+do $$
+begin
+  assert (select is_eggless from public.cakes where name = 'Egg try'), 'new cake forced eggless';
+  assert (public.get_public_menu('test-a') -> 'store' ->> 'all_eggless')::boolean, 'flag on public menu';
+end $$;
 
 -- badge appears on the public menu
 set local role anon;

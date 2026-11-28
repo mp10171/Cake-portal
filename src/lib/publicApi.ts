@@ -51,6 +51,18 @@ export function logInquiry(
   });
 }
 
+/** Upload a customer's reference photo for a special order. Returns a private, time-limited link. */
+export async function uploadSpecialPhoto(slug: string, photo: Blob): Promise<string> {
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/special-photo?store=${encodeURIComponent(slug)}`, {
+    method: "POST",
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, "Content-Type": "image/jpeg" },
+    body: photo,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.url) throw new Error(data.error || "Upload failed. Please send the photo directly on WhatsApp.");
+  return data.url as string;
+}
+
 const CACHE_KEY = (slug: string) => `menu:${slug}`;
 
 export function readCachedMenu(slug: string): PublicMenu | null {

@@ -15,6 +15,7 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
     maps_url: store.maps_url ?? "", phone: store.phone ?? "", whatsapp: store.whatsapp ?? "", hours: store.hours ?? "",
     tagline: store.tagline ?? "", order_note: store.order_note ?? "", offer_banner: store.offer_banner ?? "",
   });
+  const [allEggless, setAllEggless] = useState(!!store.all_eggless);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -31,6 +32,7 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
       name: f.name.trim(), branch: nul(f.branch), city: nul(f.city), address: nul(f.address),
       maps_url: nul(f.maps_url), phone: nul(f.phone), whatsapp: wa || null, hours: nul(f.hours),
       tagline: nul(f.tagline), order_note: nul(f.order_note), offer_banner: nul(f.offer_banner),
+      all_eggless: allEggless,
     }).eq("id", store.id);
     setBusy(false);
     if (error) return setErr(errMsg(error));
@@ -96,6 +98,13 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
             <input className="input" type="tel" inputMode="numeric" maxLength={15} value={f.whatsapp} onChange={(e) => set("whatsapp", digitsOnly(e.target.value))} placeholder="919876543210" />
           </label>
         </div>
+        <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between", background: allEggless ? "var(--green-soft)" : undefined }}>
+          <span className="stack" style={{ gap: 0 }}>
+            <span>All our cakes are eggless (100% eggless shop)</span>
+            <span className="hint">Menu shows a “100% Eggless” badge and hides the egg filter. All cakes are saved as eggless.</span>
+          </span>
+          <span className="switch"><input type="checkbox" checked={allEggless} onChange={(e) => setAllEggless(e.target.checked)} /><span /></span>
+        </label>
         {text("hours", "Opening hours", { maxLength: 120, placeholder: "10 AM – 10 PM, all days" })}
         {text("tagline", "Tagline", { maxLength: 140, placeholder: "Fresh cakes, baked every morning" })}
         <label className="field"><span>Order note</span>

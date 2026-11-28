@@ -35,6 +35,9 @@ describe("specialInquiryText", () => {
     expect(t).toContain("*Special order cake – Demo Cake Studio (Satellite)*");
     expect(t).toContain("Weight: 3 kg");
     expect(t).toContain("Design idea: 2 tier, white & gold");
+    expect(t).not.toContain("Reference photo");
+    const withPhoto = specialInquiryText(store, { name: "Amit", photoUrl: "https://x.supabase.co/storage/v1/object/sign/special-orders/a.jpg?token=t" });
+    expect(withPhoto).toContain("Reference photo: https://x.supabase.co/storage/v1/object/sign/special-orders/a.jpg?token=t");
   });
 });
 

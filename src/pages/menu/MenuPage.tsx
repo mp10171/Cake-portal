@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CakeSlice, Clock, MapPin, Phone, Search, SearchX, Sparkles, WifiOff, Info } from "lucide-react";
+import { CakeSlice, Clock, Leaf, MapPin, Phone, Search, SearchX, Sparkles, WifiOff, Info } from "lucide-react";
 import { fetchMenu, logView, readCachedMenu, writeCachedMenu } from "../../lib/publicApi";
 import type { PublicCake, PublicMenu, PublicStore } from "../../lib/types";
 import { mediaUrl, PORTAL_NAME } from "../../config";
@@ -116,6 +116,7 @@ function Header({ store }: { store: PublicStore }) {
           <h1 className="store-name">{store.name}</h1>
           {(store.branch || store.city) && <div className="store-sub">{[store.branch, store.city].filter(Boolean).join(", ")}</div>}
           {store.tagline && <div className="small muted">{store.tagline}</div>}
+          {store.all_eggless && <span className="tag veg" style={{ marginTop: 6, fontSize: 14, padding: "4px 12px" }}><Leaf size={14} />100% Eggless · <span lang="gu">ઈંડા વગર</span></span>}
         </div>
       </div>
       {store.address && (
@@ -183,11 +184,13 @@ function Menu({ menu }: { menu: Extract<PublicMenu, { available: true }> }) {
             <Search size={18} />
             <input className="input" type="search" placeholder="Search cake or flavour…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
           </label>
-          <div className="seg" role="group" aria-label="Egg filter">
-            <button aria-pressed={egg === "all"} onClick={() => setEgg("all")}>All</button>
-            <button aria-pressed={egg === "eggless"} onClick={() => setEgg("eggless")}>Eggless</button>
-            <button aria-pressed={egg === "egg"} onClick={() => setEgg("egg")}>With egg</button>
-          </div>
+          {!store.all_eggless && (
+            <div className="seg" role="group" aria-label="Egg filter">
+              <button aria-pressed={egg === "all"} onClick={() => setEgg("all")}>All</button>
+              <button aria-pressed={egg === "eggless"} onClick={() => setEgg("eggless")}>Eggless</button>
+              <button aria-pressed={egg === "egg"} onClick={() => setEgg("egg")}>With egg</button>
+            </div>
+          )}
           <label>
             <span className="sr-only">Sort</span>
             <select className="input" value={sort} onChange={(e) => setSort(e.target.value as Sort)} style={{ borderRadius: 999 }}>
