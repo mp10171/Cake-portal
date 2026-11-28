@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CalendarPlus, Check, CheckCircle2, Clock, Copy, CreditCard, ExternalLink, IndianRupee, KeyRound, LayoutDashboard,
-  LogOut, MessageCircle, PauseCircle, PlayCircle, Search, ShieldAlert, Store as StoreIcon, StoreIcon as NewStoreIcon, Timer, UserPlus,
+  Download, FileText, LogOut, MessageCircle, PauseCircle, PlayCircle, QrCode, Search, ShieldAlert, Store as StoreIcon, StoreIcon as NewStoreIcon, Timer, UserPlus,
 } from "lucide-react";
 import Login from "../../components/Login";
 import Brand from "../../components/Brand";
@@ -14,6 +14,7 @@ import { PLANS, PORTAL_NAME, storeUrl, type PlanCode } from "../../config";
 import { digitsOnly, formatINR, formatShortDate } from "../../lib/format";
 import { credentialsText, credentialsWaLink, type Credentials } from "../../lib/credentials";
 import type { EffectiveStatus } from "../../lib/types";
+import { downloadQrPng, downloadStandeePdf, qrDataUrl } from "../../lib/qr";
 
 interface Row {
   id: string; slug: string; name: string; branch: string | null; city: string | null;
@@ -127,6 +128,7 @@ function StoresView({ rows, payments, reload, onCreds, onRegister }: {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<EffectiveStatus | "all">("all");
   const [extending, setExtending] = useState<Row | null>(null);
+  const [qrFor, setQrFor] = useState<Row | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const { toast, confirm } = useFeedback();
 
@@ -222,6 +224,7 @@ function StoresView({ rows, payments, reload, onCreds, onRegister }: {
                           {r.raw_status === "suspended" ? <><PlayCircle size={16} />Activate</> : <><PauseCircle size={16} />Suspend</>}
                         </button>
                         <button className="btn sm" onClick={() => setExtending(r)}><CalendarPlus size={16} />Extend</button>
+                        <button className="btn sm" onClick={() => setQrFor(r)}><QrCode size={16} />QR</button>
                         <a className="btn sm ghost" href={storeUrl(r.slug)} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Menu</a>
                       </div>
                     </td>
@@ -233,6 +236,7 @@ function StoresView({ rows, payments, reload, onCreds, onRegister }: {
         )}
       </div>
 
+      {qrFor && <QrSheet row={qrFor} onClose={() => setQrFor(null)} />}
       {extending && <ExtendSheet row={extending} onClose={() => setExtending(null)} onDone={(m) => { setExtending(null); toast(m); void reload(); }} />}
     </>
   );
@@ -282,6 +286,39 @@ function ExtendSheet({ row, onClose, onDone }: { row: Row; onClose: () => void; 
         </div>
         <p className="banner info"><CalendarPlus size={18} /><span>New end date: <strong>{formatShortDate(newUntil)}</strong>. Use this for cash/UPI payments received outside Razorpay.</span></p>
         {err && <p className="banner err" role="alert">{err}</p>}
+      </div>
+    </Sheet>
+  );
+}
+
+function QrSheet({ row, onClose }: { row: Row; onClose: () => void }) {
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"png" | "pdf" | null>(null);
+  const { toast } = useFeedback();
+  const url = storeUrl(row.slug);
+  useEffect(() => { qrDataUrl(url, 480).then(setPreview).catch(() => setPreview(null)); }, [url]);
+
+  async function run(kind: "png" | "pdf") {
+    setBusy(kind);
+    try {
+      // fetch phone + logo so the standee matches what the owner would print
+      const { data } = await supabase.from("stores").select("slug, name, branch, phone, logo_path").eq("id", row.id).single();
+      const s = data ?? { slug: row.slug, name: row.name, branch: row.branch };
+      if (kind === "png") await downloadQrPng(s); else await downloadStandeePdf(s);
+    } catch (e) { toast(errMsg(e), "err"); }
+    finally { setBusy(null); }
+  }
+
+  return (
+    <Sheet onClose={onClose} label={`QR code for ${row.name}`}>
+      <div className="sheet-body stack" style={{ justifyItems: "center", textAlign: "center" }}>
+        <h2 className="h2">{row.name}{row.branch ? ` – ${row.branch}` : ""}</h2>
+        <div className="qr-preview">{preview ? <img src={preview} alt={`QR code for ${url}`} width={220} height={220} /> : <div className="spinner" />}</div>
+        <a href={url} target="_blank" rel="noopener noreferrer" className="bold" style={{ wordBreak: "break-all" }}>{url}</a>
+        <div className="grid-2 collapse" style={{ width: "100%" }}>
+          <button className="btn" disabled={!!busy} onClick={() => run("png")}><Download size={18} />{busy === "png" ? "Preparing…" : "QR as PNG"}</button>
+          <button className="btn primary" disabled={!!busy} onClick={() => run("pdf")}><FileText size={18} />{busy === "pdf" ? "Preparing…" : "A5 standee PDF"}</button>
+        </div>
       </div>
     </Sheet>
   );
@@ -410,6 +447,10 @@ function CredentialsSheet({ creds, onClose }: { creds: Credentials; onClose: () 
           <button className="btn" onClick={copy}>{copied ? <><Check size={18} />Copied</> : <><Copy size={18} />Copy details</>}</button>
           {wa ? <a className="btn wa" href={wa} target="_blank" rel="noopener noreferrer"><MessageCircle size={18} />Send on WhatsApp</a>
               : <button className="btn" disabled>No WhatsApp number</button>}
+        </div>
+        <div className="grid-2 collapse">
+          <button className="btn" onClick={() => void downloadQrPng(creds.store)}><QrCode size={18} />Download QR</button>
+          <button className="btn" onClick={() => void downloadStandeePdf(creds.store)}><FileText size={18} />A5 standee PDF</button>
         </div>
         <button className="btn primary block" onClick={onClose}>Done — I’ve sent it</button>
       </div>

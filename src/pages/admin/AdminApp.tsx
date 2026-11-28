@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { CakeSlice, CreditCard, ExternalLink, LayoutDashboard, ListOrdered, LogOut, QrCode, Store as StoreIcon, AlertTriangle, Clock } from "lucide-react";
+import { CakeSlice, CreditCard, ExternalLink, LayoutDashboard, ListOrdered, LogOut, QrCode, Store as StoreIcon, AlertTriangle, Clock, ShieldCheck } from "lucide-react";
 import Login from "../../components/Login";
 import Brand from "../../components/Brand";
 import EmptyState from "../../components/EmptyState";
@@ -40,6 +40,7 @@ function AdminShell({ identity }: { identity: string }) {
   const [stores, setStores] = useState<Store[] | null>(null);
   const [storeId, setStoreId] = useState<string | null>(() => { try { return localStorage.getItem("admin:store"); } catch { return null; } });
   const [err, setErr] = useState<string | null>(null);
+  const [isSuper, setIsSuper] = useState(false);
   const initial = location.hash.slice(1) as Tab;
   const [tab, setTab] = useState<Tab>(TABS.some((t) => t.id === initial) ? initial : "home");
 
@@ -50,6 +51,8 @@ function AdminShell({ identity }: { identity: string }) {
       const { data, error } = await supabase.from("stores").select("*, effective_status").order("name");
       if (error) throw error;
       setStores(data as Store[]);
+      const { data: sa } = await supabase.from("super_admins").select("user_id").limit(1);
+      setIsSuper(!!sa?.length);
     } catch (e) {
       setErr(errMsg(e));
     }
@@ -63,6 +66,17 @@ function AdminShell({ identity }: { identity: string }) {
 
   if (err) return <Centered><EmptyState icon={<AlertTriangle size={30} />} title="Something went wrong" text={err} action={<button className="btn primary" onClick={() => location.reload()}>Retry</button>} /></Centered>;
   if (!stores) return <div className="spinner" role="status" aria-label="Loading" />;
+  if (stores.length === 0 && isSuper)
+    return (
+      <Centered>
+        <EmptyState icon={<ShieldCheck size={30} />} title="You are the super admin"
+          text="Register stores, reset passwords and download QR codes from the Super Admin panel. This page (/admin) is for shop owners."
+          action={<div className="stack tight" style={{ width: "100%" }}>
+            <a className="btn primary lg block" href="/superadmin"><ShieldCheck size={20} />Open Super Admin panel</a>
+            <button className="btn ghost" onClick={logout}><LogOut size={18} />Log out</button>
+          </div>} />
+      </Centered>
+    );
   if (stores.length === 0)
     return (
       <Centered>
