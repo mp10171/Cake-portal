@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Bike, ImagePlus, Images, KeyRound, Lock, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { Bike, Copyright, ImagePlus, Plus, X, Images, KeyRound, Lock, Save, ShieldCheck, Trash2 } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
 import { compressImage } from "../../lib/image";
-import { digitsOnly, normalizeIndianPhone } from "../../lib/format";
+import { digitsOnly, formatINR, normalizeIndianPhone } from "../../lib/format";
 import { mediaUrl } from "../../config";
 import { useFeedback } from "../../components/Feedback";
+import { DEFAULT_DELIVERY_RATES, MIN_DELIVERY_CHARGE, cleanRates, ratesError, type DeliveryRate } from "../../lib/delivery";
 
 export default function ShopTab({ store, reloadStore, go }: StoreProps) {
   const isPro = store.plan === "pro_monthly";
@@ -18,7 +19,10 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
   const [delivery, setDelivery] = useState(!!store.delivery_available);
   const [albumMode, setAlbumMode] = useState(store.menu_mode === "album");
   const [protect, setProtect] = useState(store.protect_photos !== false);
+  const [watermark, setWatermark] = useState(store.watermark_photos !== false);
   const [deliveryNote, setDeliveryNote] = useState(store.delivery_note ?? "");
+  const [rates, setRates] = useState<{ km: string; price: string }[]>(() =>
+    (cleanRates(store.delivery_rates).length ? cleanRates(store.delivery_rates) : DEFAULT_DELIVERY_RATES).map((r) => ({ km: String(r.km), price: String(r.price) })));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
@@ -29,6 +33,8 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
     const wa = f.whatsapp.trim() ? normalizeIndianPhone(f.whatsapp) : "";
     if (wa && !/^[1-9]\d{9,14}$/.test(wa)) return setErr("WhatsApp number should look like 919876543210");
     if (f.maps_url && !/^https:\/\//i.test(f.maps_url.trim())) return setErr("Google Maps link must start with https://");
+    const parsedRates: DeliveryRate[] = rates.map((r) => ({ km: Number(r.km), price: Number(r.price) }));
+    if (delivery) { const re = ratesError(parsedRates); if (re) return setErr(`Delivery charges: ${re}`); }
     setBusy(true);
     const nul = (s: string) => s.trim() || null;
     const { error } = await supabase.from("stores").update({
@@ -36,6 +42,8 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
       maps_url: nul(f.maps_url), phone: nul(f.phone), whatsapp: wa || null, hours: nul(f.hours),
       tagline: nul(f.tagline), order_note: nul(f.order_note), offer_banner: nul(f.offer_banner),
       delivery_available: delivery, delivery_note: deliveryNote.trim() || null,
+      delivery_rates: delivery ? parsedRates : (ratesError(parsedRates) ? null : parsedRates),
+      watermark_photos: watermark,
       menu_mode: albumMode ? "album" : "menu",
       protect_photos: protect,
     }).eq("id", store.id);
@@ -156,10 +164,17 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
         </label>
         <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between", background: protect ? "var(--green-soft)" : undefined }}>
           <span className="stack" style={{ gap: 0 }}>
-            <span className="row"><ShieldCheck size={18} />Protect my cake photos</span>
-            <span className="hint">Adds your shop name as a watermark on your photos and blocks “Save image”, dragging and printing on the menu. Photos stay fully clear for customers.</span>
+            <span className="row"><ShieldCheck size={18} />Block copying of my photos</span>
+            <span className="hint">Blocks “Save image”, dragging and printing on the menu. Photos stay fully clear for customers.</span>
           </span>
           <span className="switch"><input type="checkbox" checked={protect} onChange={(e) => setProtect(e.target.checked)} /><span /></span>
+        </label>
+        <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between", background: watermark ? "var(--green-soft)" : undefined }}>
+          <span className="stack" style={{ gap: 0 }}>
+            <span className="row"><Copyright size={18} />Watermark &amp; © copyright on photos</span>
+            <span className="hint">{watermark ? "On: “© " : "Off: no shop name on photos. When on, “© "}{store.name}” is printed on new photos and shown lightly over photos on the menu.{watermark ? "" : " Photos you uploaded earlier keep their mark."}</span>
+          </span>
+          <span className="switch"><input type="checkbox" checked={watermark} onChange={(e) => setWatermark(e.target.checked)} /><span /></span>
         </label>
         <label className="card check" style={{ padding: "8px 16px", boxShadow: "none", justifyContent: "space-between" }}>
           <span className="stack" style={{ gap: 0 }}>
@@ -169,8 +184,37 @@ export default function ShopTab({ store, reloadStore, go }: StoreProps) {
           <span className="switch"><input type="checkbox" checked={delivery} onChange={(e) => setDelivery(e.target.checked)} /><span /></span>
         </label>
         {delivery && (
+          <div className="field">
+            <span className="label">Delivery charges by distance (minimum {formatINR(MIN_DELIVERY_CHARGE)})</span>
+            <div className="stack tight">
+              {rates.map((r, i) => {
+                const from = i === 0 ? 0 : Number(rates[i - 1].km) || 0;
+                return (
+                  <div key={i} className="rate-row">
+                    <span className="small muted rate-from">{from}–</span>
+                    <div className="input-affix"><input className="input" inputMode="decimal" aria-label={`Range ${i + 1} up to km`} value={r.km}
+                      onChange={(e) => setRates((x) => x.map((y, j) => (j === i ? { ...y, km: e.target.value.replace(/[^\d.]/g, "") } : y)))} /><span className="affix">km</span></div>
+                    <div className="input-affix"><span className="affix">₹</span><input className="input" inputMode="numeric" aria-label={`Charge for range ${i + 1}`} value={r.price}
+                      onChange={(e) => setRates((x) => x.map((y, j) => (j === i ? { ...y, price: digitsOnly(e.target.value) } : y)))} /></div>
+                    <button type="button" className="btn icon-btn ghost danger" disabled={rates.length <= 1} aria-label={`Remove range ${i + 1}`} onClick={() => setRates((x) => x.filter((_, j) => j !== i))}><X size={18} /></button>
+                  </div>
+                );
+              })}
+              {rates.length < 8 && (
+                <button type="button" className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setRates((x) => {
+                  const last = x[x.length - 1];
+                  const km = (Number(last?.km) || 0) + 4;
+                  const price = Math.max(MIN_DELIVERY_CHARGE, (Number(last?.price) || 50) + 50);
+                  return [...x, { km: String(km), price: String(price) }];
+                })}><Plus size={16} />Add distance range</button>
+              )}
+              <span className="hint">Customers choose their distance when they pick “Home delivery”; the charge is added to their WhatsApp order. {(() => { const c = cleanRates(rates.map((r) => ({ km: Number(r.km), price: Number(r.price) }))); return c.length ? `Farther than ${c[c.length - 1].km} km: customer is asked to confirm on WhatsApp.` : ""; })()}</span>
+            </div>
+          </div>
+        )}
+        {delivery && (
           <label className="field"><span>Delivery note (optional)</span>
-            <input className="input" maxLength={200} value={deliveryNote} onChange={(e) => setDeliveryNote(e.target.value)} placeholder="e.g. Free delivery within 5 km, ₹50 beyond" />
+            <input className="input" maxLength={200} value={deliveryNote} onChange={(e) => setDeliveryNote(e.target.value)} placeholder="e.g. Delivery 11 AM – 9 PM only" />
           </label>
         )}
         {text("hours", "Opening hours", { maxLength: 120, placeholder: "10 AM – 10 PM, all days" })}

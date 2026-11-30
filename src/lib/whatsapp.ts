@@ -1,3 +1,4 @@
+import { deliveryLine, type DeliveryPick } from "./delivery";
 import { formatDate, formatINR, formatKg, estimateTotal } from "./format";
 import type { BasketItem } from "./basket";
 
@@ -48,6 +49,7 @@ export function albumInquiryText(
 export interface OrderDetails {
   mode?: "pickup" | "delivery"; // omitted when the shop does not offer delivery
   address?: string;
+  delivery?: DeliveryPick | null;
   neededOn?: string;
   time?: string;
   name?: string;
@@ -73,7 +75,10 @@ export function basketInquiryText(store: StoreLike, items: BasketItem[], d: Orde
   });
   lines.push("");
   if (prices) lines.push(`*Approx total: ${formatINR(total)}*`);
-  if (d.mode) lines.push(`${d.mode === "delivery" ? "Delivery" : "Pickup from shop"}${d.mode === "delivery" && d.address?.trim() ? `: ${d.address.trim()}` : ""}`);
+  if (d.mode === "delivery") {
+    lines.push(d.delivery ? deliveryLine(d.delivery, d.address) : `Delivery${d.address?.trim() ? `: ${d.address.trim()}` : ""}`);
+    if (prices && d.delivery?.charge != null) lines.push(`*Total with delivery: ${formatINR(total + d.delivery.charge)}*`);
+  } else if (d.mode) lines.push("Pickup from shop");
   lines.push(`Needed on: ${[d.neededOn ? formatDate(d.neededOn) : "", d.time ?? ""].filter(Boolean).join(", ") || "-"}`);
   lines.push(`Name: ${d.name?.trim() || "-"}`);
   return lines.join("\n");

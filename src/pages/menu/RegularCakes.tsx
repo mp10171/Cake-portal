@@ -1,5 +1,7 @@
+import DeliveryFields from "./DeliveryFields";
+import { pickDelivery } from "../../lib/delivery";
 import { useEffect, useRef, useState } from "react";
-import { Bike, CakeSlice, Check, MessageCircle, Minus, Phone, Plus, Share2, Store as StoreIcon } from "lucide-react";
+import { CakeSlice, Check, MessageCircle, Minus, Phone, Plus, Share2 } from "lucide-react";
 import Sheet from "../../components/Sheet";
 import EmptyState from "../../components/EmptyState";
 import { cakeUrl, mediaUrl } from "../../config";
@@ -52,6 +54,7 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
   const [message, setMessage] = useState("");
   const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
   const [address, setAddress] = useState("");
+  const [distance, setDistance] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [customer, setCustomer] = useState("");
@@ -63,7 +66,11 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
 
   useEffect(() => { logView(store.id, cake.id); }, [store.id, cake.id]);
 
-  const text = size ? regularOrderText(store, {
+  const delivering = !!store.delivery_available && mode === "delivery";
+  const pick = delivering ? pickDelivery(store.delivery_rates, distance) : null;
+  const deliveryCharge = pick?.charge ?? 0;
+  const grand = (size?.price ?? 0) * qty + deliveryCharge;
+  const text = size ? regularOrderText(store, { delivery: pick,
     name: cake.name, flavour: cake.flavour, size, qty, message,
     mode: store.delivery_available ? mode : "pickup", address, date, time, customer, cakeLink: link,
   }) : "";
@@ -80,8 +87,8 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
     <Sheet onClose={onClose} label={cake.name}
       footer={href ? (
         <a className="btn wa lg block" href={href} target="_blank" rel="noopener noreferrer"
-           onClick={() => logInquiry(store.id, "cake", { cakeId: cake.id, total: (size?.price ?? 0) * qty, neededOn: date })}>
-          <MessageCircle size={22} />Order on WhatsApp{size ? ` · ${formatINR(size.price * qty)}` : ""}
+           onClick={() => logInquiry(store.id, "cake", { cakeId: cake.id, total: grand, neededOn: date })}>
+          <MessageCircle size={22} />Order on WhatsApp{size ? ` · ${formatINR(grand)}` : ""}
         </a>
       ) : store.phone ? (
         <a className="btn primary lg block" href={`tel:${store.phone.replace(/[^\d+]/g, "")}`}><Phone size={20} />Call to order</a>
@@ -128,8 +135,9 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
             </div>
           </div>
           <div style={{ textAlign: "right" }} className="stack tight">
-            <span className="label">Total</span>
-            <span className="total" aria-live="polite">{formatINR((size?.price ?? 0) * qty)}</span>
+            <span className="label">{deliveryCharge ? "Total + delivery" : "Total"}</span>
+            <span className="total" aria-live="polite">{formatINR(grand)}</span>
+            {deliveryCharge > 0 && <span className="xs muted">incl. {formatINR(deliveryCharge)} delivery</span>}
           </div>
         </div>
 
@@ -137,23 +145,7 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
           <input className="input" value={message} maxLength={60} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. Happy Birthday Riya" />
         </label>
 
-        {store.delivery_available ? (
-          <div className="field">
-            <span className="label">Pickup or delivery?</span>
-            <div className="seg" role="group" aria-label="Pickup or delivery">
-              <button type="button" aria-pressed={mode === "pickup"} onClick={() => setMode("pickup")}><StoreIcon size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Pickup from shop</button>
-              <button type="button" aria-pressed={mode === "delivery"} onClick={() => setMode("delivery")}><Bike size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Home delivery</button>
-            </div>
-            {mode === "delivery" && store.delivery_note && <span className="hint">{store.delivery_note}</span>}
-          </div>
-        ) : (
-          <p className="banner info small" style={{ margin: 0 }}><StoreIcon size={18} /><span><strong>Pickup from shop</strong>{store.address ? ` — ${store.address}` : ""}</span></p>
-        )}
-        {mode === "delivery" && store.delivery_available && (
-          <label className="field"><span>Delivery address</span>
-            <textarea className="input" rows={2} maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, society, area, landmark" autoComplete="street-address" />
-          </label>
-        )}
+        <DeliveryFields store={store} mode={mode} setMode={setMode} distance={distance} setDistance={setDistance} address={address} setAddress={setAddress} />
         <div className="grid-2 collapse">
           <label className="field"><span>{mode === "delivery" && store.delivery_available ? "Delivery date" : "Pickup date"}</span>
             <input className="input" type="date" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} />

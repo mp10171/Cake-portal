@@ -1,3 +1,4 @@
+import { deliveryLine, type DeliveryPick } from "./delivery";
 import { formatDate, formatINR } from "./format";
 
 /** One size option of a regular cake, e.g. { label: "1 kg", grams: 1000, price: 480 } */
@@ -34,7 +35,10 @@ interface StoreLike { name: string; branch?: string | null }
 export function regularOrderText(store: StoreLike, o: {
   name: string; flavour?: string | null; size: CakeSize; qty: number; message?: string;
   mode?: "pickup" | "delivery"; address?: string; date?: string; time?: string; customer?: string; cakeLink?: string;
+  delivery?: DeliveryPick | null;
 }): string {
+  const cakes = o.size.price * o.qty;
+  const charge = o.mode === "delivery" ? o.delivery?.charge ?? null : null;
   const shop = store.branch ? `${store.name} (${store.branch})` : store.name;
   const when = [o.date ? formatDate(o.date) : "", o.time ?? ""].filter(Boolean).join(", ") || "-";
   return [
@@ -43,7 +47,8 @@ export function regularOrderText(store: StoreLike, o: {
     `Size: ${o.size.label} – ${formatINR(o.size.price)}`,
     `Quantity: ${o.qty}${o.qty > 1 ? ` → ${formatINR(o.size.price * o.qty)}` : ""}`,
     `Message on cake: ${o.message?.trim() || "-"}`,
-    o.mode === "delivery" ? `Home delivery: ${o.address?.trim() || "-"}` : `Pickup from shop`,
+    o.mode === "delivery" ? deliveryLine(o.delivery ?? null, o.address || "-") : `Pickup from shop`,
+    ...(charge != null ? [`*Total with delivery: ${formatINR(cakes + charge)}*`] : []),
     `${o.mode === "delivery" ? "Delivery" : "Pickup"} on: ${when}`,
     `Name: ${o.customer?.trim() || "-"}`,
     ...(o.cakeLink ? [`Cake photo: ${o.cakeLink}`] : []),

@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import type { PublicStore } from "./types";
 
-/** Text burned into photos and shown over them: "Shop name · Branch". Undefined when the shop turned protection off. */
-export function watermarkFor(store: Pick<PublicStore, "name" | "branch" | "protect_photos">): string | undefined {
-  if (store.protect_photos === false) return undefined;
+/** Text burned into photos and shown over them: "Shop name · Branch". Undefined when the shop turned the watermark off. */
+export function watermarkFor(store: Pick<PublicStore, "name" | "branch" | "watermark_photos">): string | undefined {
+  if (store.watermark_photos === false) return undefined;
   return store.branch ? `${store.name} · ${store.branch}` : store.name;
 }
 
@@ -19,12 +19,12 @@ export function watermarkCss(text: string): string {
  * Blocks save-image / drag / print, shows a light watermark layer, and blurs photos only when the page
  * is hidden (app switcher preview) or PrintScreen is pressed on a computer.
  */
-export function usePhotoProtection(enabled: boolean, text: string): void {
+export function usePhotoProtection(enabled: boolean, text: string | undefined): void {
   useEffect(() => {
     if (!enabled) return;
     const root = document.documentElement;
     root.classList.add("protect");
-    root.style.setProperty("--wm", watermarkCss(text));
+    root.style.setProperty("--wm", text ? watermarkCss(text) : "none");
 
     let t: ReturnType<typeof setTimeout> | undefined;
     const shield = (ms = 1500) => {

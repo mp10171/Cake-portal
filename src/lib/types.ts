@@ -1,6 +1,7 @@
 import type { PlanCode } from "../config";
 import type { Badge } from "./flavours";
 import type { CakeSize } from "./regular";
+import type { DeliveryRate } from "./delivery";
 
 export interface PublicPhoto { path: string; thumb: string | null }
 
@@ -42,6 +43,9 @@ export interface PublicStore {
   delivery_note?: string | null;
   menu_mode?: "menu" | "album";
   protect_photos?: boolean;
+  /** Shop name + © burned into new photos and shown over photos on the menu. */
+  watermark_photos?: boolean;
+  delivery_rates?: DeliveryRate[] | null;
 }
 
 export type PublicMenu =

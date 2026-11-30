@@ -1,5 +1,7 @@
+import DeliveryFields from "./DeliveryFields";
+import { pickDelivery } from "../../lib/delivery";
 import { useState } from "react";
-import { Bike, MessageCircle, Minus, Plus, ShoppingBag, Store as StoreIcon, Trash2 } from "lucide-react";
+import { MessageCircle, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import Sheet from "../../components/Sheet";
 import { cakeUrl } from "../../config";
 import { clampWeight, estimateTotal, formatINR, formatKg, todayISO } from "../../lib/format";
@@ -15,6 +17,7 @@ export default function BasketSheet({ store, items, onChange, onClose, onSent, a
 }) {
   const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
   const [address, setAddress] = useState("");
+  const [distance, setDistance] = useState("");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [name, setName] = useState("");
@@ -23,7 +26,7 @@ export default function BasketSheet({ store, items, onChange, onClose, onSent, a
   const update = (key: string, patch: Partial<BasketItem>) => onChange(items.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   const remove = (key: string) => { const next = items.filter((i) => i.key !== key); onChange(next); if (!next.length) onClose(); };
 
-  const text = basketInquiryText(store, items, { mode: store.delivery_available ? mode : undefined, address, neededOn: date, time, name }, (id) => cakeUrl(store.slug, id), { prices: !album });
+  const text = basketInquiryText(store, items, { mode: store.delivery_available ? mode : undefined, address, delivery: store.delivery_available && mode === "delivery" ? pickDelivery(store.delivery_rates, distance) : null, neededOn: date, time, name }, (id) => cakeUrl(store.slug, id), { prices: !album });
   const href = store.whatsapp ? waLink(store.whatsapp, text) : null;
 
   function sent() {
@@ -65,21 +68,7 @@ export default function BasketSheet({ store, items, onChange, onClose, onSent, a
 
         {!album && <div className="price-panel"><span className="label">Approx total</span><span className="total">{formatINR(total)}</span></div>}
 
-        {store.delivery_available && (
-        <div className="field">
-          <span className="label">Pickup or delivery?</span>
-          <div className="seg" role="group" aria-label="Pickup or delivery">
-            <button type="button" aria-pressed={mode === "pickup"} onClick={() => setMode("pickup")}><StoreIcon size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Pickup</button>
-            <button type="button" aria-pressed={mode === "delivery"} onClick={() => setMode("delivery")}><Bike size={16} style={{ verticalAlign: -3, marginRight: 6 }} />Home delivery</button>
-          </div>
-          {mode === "delivery" && store.delivery_note && <span className="hint">{store.delivery_note}</span>}
-        </div>
-        )}
-        {mode === "delivery" && (
-          <label className="field"><span>Delivery address</span>
-            <textarea className="input" rows={2} maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, society, area, landmark" autoComplete="street-address" />
-          </label>
-        )}
+        <DeliveryFields store={store} mode={mode} setMode={setMode} distance={distance} setDistance={setDistance} address={address} setAddress={setAddress} pickupLabel="Pickup" />
         <div className="grid-2 collapse">
           <label className="field"><span>Needed on</span>
             <input className="input" type="date" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} />

@@ -51,7 +51,7 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
   const best = cakes.filter((c) => c.badge === "bestseller");
   // Main page = two boxes: Regular cakes | Customize cake designs (all folders live inside the second).
   const root = folder === null;
-  const inCustom = folder !== null && folder !== REGULAR; // folders, best sellers, special order
+  const inCustom = folder !== null && folder !== REGULAR && folder !== SPECIAL; // folders + best sellers
   const level = folder === CUSTOM ? null : folder; // tree level shown inside "Customize"
   const virtual = folder === BEST || folder === SPECIAL || folder === REGULAR;
   const crumbs = level && !virtual ? pathOf(folders, level) : [];
@@ -102,6 +102,16 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
           <li><FolderTile name="🎨 Customize cake designs" count={cakes.length} cover={firstPhoto(best.length ? best : cakes)} custom onClick={() => open(CUSTOM)} /></li>
         </ul>
       )}
+      {root && (
+        <button className="special-bar" onClick={() => open(SPECIAL)} aria-label="Special cake order — tell us your own design">
+          <span className="special-bar-icon"><Wand2 size={26} /></span>
+          <span className="stack" style={{ gap: 0, flex: 1, minWidth: 0 }}>
+            <strong>✨ Special cake order</strong>
+            <span className="small">Your own design or photo cake</span>
+          </span>
+          <ChevronRight size={22} />
+        </button>
+      )}
 
       {(subfolders.length > 0 || folder === CUSTOM) && (
         <ul className="folder-grid">
@@ -112,9 +122,6 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
             const st = stats.get(f.id)!;
             return <li key={f.id}><FolderTile name={f.name} count={st.count} cover={st.cover} sub={childrenOf(folders, f.id).length > 0} onClick={() => open(f.id)} /></li>;
           })}
-          {folder === CUSTOM && (
-            <li><SpecialTile onClick={() => open(SPECIAL)} /></li>
-          )}
         </ul>
       )}
 
@@ -130,31 +137,18 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
       )}
 
       {folder !== null && folder !== CUSTOM && folder !== SPECIAL && folder !== REGULAR && subfolders.length === 0 && photos.length === 0 && (
-        <EmptyState icon={<CakeSlice size={30} />} title="No photos here yet" text="Try another type of cake, or use “Special cake order” in Customize cake designs." />
+        <EmptyState icon={<CakeSlice size={30} />} title="No photos here yet" text="Try another type of cake, or use “Special cake order” on the main page." />
       )}
       {folder === CUSTOM && subfolders.length === 0 && photos.length === 0 && best.length === 0 && (
-        <p className="muted small center" style={{ marginTop: 12 }}>More cake photos are coming soon. Tap “Special cake order” to tell us your idea.</p>
+        <p className="muted small center" style={{ marginTop: 12 }}>More cake photos are coming soon. Use “Special cake order” on the main page to tell us your idea.</p>
       )}
     </section>
   );
 }
 
-function SpecialTile({ onClick }: { onClick: () => void }) {
-  return (
-    <button className="folder-tile special" onClick={onClick} aria-label="Special cake order — tell us your own design">
-      <span className="folder-cover special-cover"><span className="special-inner"><Wand2 size={40} /><span>Custom design or photo cake</span></span></span>
-      <span className="folder-body">
-        <span className="folder-name">✨ Special cake order</span>
-        <span className="folder-count">Your own design</span>
-      </span>
-      <ChevronRight size={20} className="folder-go" />
-    </button>
-  );
-}
-
 function FolderTile({ name, count, cover, sub, highlight, regular, custom, onClick }: { name: string; count: number; cover?: string; sub?: boolean; highlight?: boolean; regular?: boolean; custom?: boolean; onClick: () => void }) {
   const countText = regular ? (count ? `${count} cake${count === 1 ? "" : "s"} · sizes & prices` : "Coming soon")
-    : custom ? "All designs · special order" : `${count} photo${count === 1 ? "" : "s"}`;
+    : custom ? `${count} design${count === 1 ? "" : "s"}` : `${count} photo${count === 1 ? "" : "s"}`;
   return (
     <button className={`folder-tile${highlight ? " hl" : ""}${regular ? " regular" : ""}${custom ? " custom" : ""}`} onClick={onClick} aria-label={`${name}, ${countText}`}>
       <span className="folder-cover">{cover ? <img src={cover} alt="" loading="lazy" decoding="async" width={320} height={240} /> : <span className="ph-fallback">{highlight ? <Star size={30} /> : <CakeSlice size={30} />}</span>}</span>

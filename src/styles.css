@@ -701,3 +701,15 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 .folder-tile.custom { border: 2px solid var(--primary); }
 .folder-grid.home-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 720px; }
 .home-boxes .folder-name { font-size: 1.05rem; }
+.rate-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.rate-from { min-width: 2.2em; text-align: right; font-weight: 700; }
+
+/* Special cake order: full-width bar under the two main boxes */
+.special-bar { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 720px; margin-top: 14px; padding: 14px 16px; border: 2px dashed var(--primary); border-radius: var(--r-lg); background: linear-gradient(120deg, var(--primary-soft), var(--surface)); color: var(--text); text-align: left; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform 0.2s var(--ease); }
+.special-bar:hover { transform: translateY(-2px); }
+.special-bar:active { transform: scale(0.98); }
+.special-bar strong { font-size: 1.05rem; }
+.special-bar .small { color: var(--text-2); }
+.special-bar > svg { color: var(--primary); flex-shrink: 0; }
+.special-bar-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--surface); color: var(--primary); flex-shrink: 0; }
+.protect .special-bar { -webkit-user-select: none; user-select: none; }

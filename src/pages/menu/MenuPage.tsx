@@ -1,3 +1,4 @@
+import { ratesSummary } from "../../lib/delivery";
 import { useEffect, useMemo, useState } from "react";
 import { Bike, CakeSlice, Clock, Info, MapPin, MessageCircle, Phone, Search, SearchX, ShoppingBag, Sparkles, WifiOff } from "lucide-react";
 import { fetchMenu, logView, readCachedMenu, writeCachedMenu } from "../../lib/publicApi";
@@ -132,7 +133,7 @@ function Header({ store }: { store: PublicStore }) {
         </div>
         <div className="trust-row" aria-label="About this shop">
           <span className="trust"><MessageCircle size={16} />Order on WhatsApp</span>
-          {store.delivery_available && <span className="trust"><Bike size={16} />Home delivery</span>}
+          {store.delivery_available && <span className="trust"><Bike size={16} />{ratesSummary(store.delivery_rates) ?? "Home delivery"}</span>}
         </div>
         {store.address && (
           <p className="address-line"><MapPin size={18} /><span>{store.address}</span></p>
@@ -166,7 +167,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   const [sort, setSort] = useState<Sort>("featured");
   const [open, setOpen] = useState<PublicCake | null>(() => (initialCakeId ? allCakes.find((c) => c.id === initialCakeId) ?? null : null));
   const album = store.menu_mode === "album";
-  usePhotoProtection(store.protect_photos !== false, watermarkFor(store) ?? store.name);
+  usePhotoProtection(store.protect_photos !== false, watermarkFor(store));
   const titleOf = (c: PublicCake) => (album ? albumTitle(c, pathLabel(categories, c.category_id) || "Cake") : c.name);
 
   const usedCats = useMemo(() => {

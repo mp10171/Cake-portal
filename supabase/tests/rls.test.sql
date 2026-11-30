@@ -348,5 +348,21 @@ begin
 exception when insufficient_privilege then null; end $$;
 reset role;
 
+-- watermark switch + delivery charges by distance (min ₹100, increasing km)
+do $$
+begin
+  assert (public.get_public_menu('test-b') -> 'store' ->> 'watermark_photos')::boolean, 'watermark on by default';
+  update public.stores set delivery_rates = '[{"km":3,"price":100},{"km":6,"price":150}]' where slug = 'test-b';
+  assert jsonb_array_length(public.get_public_menu('test-b') -> 'store' -> 'delivery_rates') = 2, 'rates on public menu';
+  begin
+    update public.stores set delivery_rates = '[{"km":3,"price":50}]' where slug = 'test-b';
+    assert false, 'charge below 100 rejected';
+  exception when check_violation then null; end;
+  begin
+    update public.stores set delivery_rates = '[{"km":6,"price":100},{"km":3,"price":150}]' where slug = 'test-b';
+    assert false, 'km must increase';
+  exception when check_violation then null; end;
+end $$;
+
 select 'ALL RLS TESTS PASSED' as result;
 rollback;
