@@ -2,6 +2,26 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 let sheetSeq = 0;
+let openSheets = 0;
+
+/** Page scroll is locked while at least one sheet is open — counted, so closing sheets in any order never leaves it stuck. */
+function lockScroll() {
+  openSheets++;
+  document.body.style.overflow = "hidden";
+}
+function unlockScroll() {
+  openSheets = Math.max(0, openSheets - 1);
+  if (openSheets === 0) document.body.style.removeProperty("overflow");
+}
+/** Safety net: if no sheet is on screen, the page must scroll. */
+export function releaseStuckScroll() {
+  if (!document.querySelector(".sheet")) { openSheets = 0; document.body.style.removeProperty("overflow"); }
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => setTimeout(releaseStuckScroll, 50));
+  window.addEventListener("pageshow", releaseStuckScroll);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(releaseStuckScroll, 50); });
+}
 
 /** Accessible bottom sheet (centered modal on desktop). Android back button and Esc close it. */
 export default function Sheet({ onClose, label, children, footer }: { onClose: () => void; label: string; children: ReactNode; footer?: ReactNode }) {
@@ -11,8 +31,7 @@ export default function Sheet({ onClose, label, children, footer }: { onClose: (
 
   useEffect(() => {
     const prevFocus = document.activeElement as HTMLElement | null;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lockScroll();
     // Each sheet gets its own history entry so the Android back button closes it.
     // Ids (not a boolean) make this safe with React StrictMode's double mount and nested sheets.
     const id = ++sheetSeq;
@@ -41,7 +60,7 @@ export default function Sheet({ onClose, label, children, footer }: { onClose: (
     return () => {
       window.removeEventListener("popstate", onPop);
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflow;
+      unlockScroll();
       // Remove our history entry only if nothing newer replaced it (e.g. StrictMode remount).
       if (!closedByPop) setTimeout(() => { if (history.state?.sheetId === id) history.back(); }, 0);
       prevFocus?.focus?.({ preventScroll: true });
