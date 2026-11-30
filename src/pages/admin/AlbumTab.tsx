@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowDownAZ, Camera, LayoutGrid, ArrowUp, CakeSlice, Crop, ChevronRight, EyeOff, FolderPlus, Folder, Home, ImagePlus, Images, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowDownAZ, ImageIcon, Camera, LayoutGrid, ArrowUp, CakeSlice, Crop, ChevronRight, EyeOff, FolderPlus, Folder, Home, ImagePlus, Images, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import type { Cake, Category } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
-import { autoSquare, makeCakeImages } from "../../lib/image";
+import { autoSquare, compressImage, makeCakeImages } from "../../lib/image";
 import PhotoEditor from "../../components/PhotoEditor";
 import { watermarkFor } from "../../lib/protect";
 import { formatKg } from "../../lib/format";
@@ -20,7 +20,7 @@ const MAX_BATCH = 30;
 const norm = (s: string) => s.toLowerCase().replace(/\bcakes?\b/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Photo-album mode: folders (up to 4 levels) of cake photos, each with a minimum kg. No names, prices or flavours. */
-export default function AlbumTab({ store }: StoreProps) {
+export default function AlbumTab({ store, reloadStore }: StoreProps) {
   const [cakes, setCakes] = useState<Cake[] | null>(null);
   const [cats, setCats] = useState<Category[]>([]);
   const [folder, setFolder] = useState<string | null>(null);
@@ -28,6 +28,8 @@ export default function AlbumTab({ store }: StoreProps) {
   const [editing, setEditing] = useState<Cake | null>(null);
   const [naming, setNaming] = useState<{ id?: string; parent: string | null; name: string; kind?: FolderKind } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [thumb, setThumb] = useState<{ src: string; target: "cakes" | Category } | null>(null);
+  const [thumbMenu, setThumbMenu] = useState<"cakes" | Category | null>(null);
   const { toast, confirm } = useFeedback();
 
   const load = useCallback(async () => {
@@ -73,6 +75,31 @@ export default function AlbumTab({ store }: StoreProps) {
     toast(naming.id ? "Folder renamed" : `Folder “${name}” created`);
     setNaming(null);
     void load();
+  }
+
+  /** Owner-chosen thumbnail for a section/folder or the built-in Cakes box. */
+  async function saveThumb(target: "cakes" | Category, blob: Blob | null) {
+    setBusy(true);
+    try {
+      const old = target === "cakes" ? store.cakes_cover_path : target.cover_path;
+      let path: string | null = null;
+      if (blob) {
+        path = `${store.id}/thumb-${uid()}.jpg`;
+        await uploadMedia(path, await compressImage(blob, 800, 0.85));
+      }
+      const { error } = target === "cakes"
+        ? await supabase.from("stores").update({ cakes_cover_path: path }).eq("id", store.id)
+        : await supabase.from("categories").update({ cover_path: path }).eq("id", target.id);
+      if (error) throw error;
+      await removeMedia([old]);
+      toast(blob ? "Thumbnail saved" : "Thumbnail removed — the first photo is used");
+      setThumb(null); setThumbMenu(null);
+      if (target === "cakes") await reloadStore(); else void load();
+    } catch (e) {
+      toast(errMsg(e), "err");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function renumber(list: Category[]) {
@@ -153,7 +180,7 @@ export default function AlbumTab({ store }: StoreProps) {
   const renderFolders = (list: Category[], fixedOrder: boolean) => (
             <ul className="list" style={{ listStyle: "none", padding: 0, margin: 0 }}>
               {list.map((f, i) => {
-                const cover = coverIn(f.id);
+                const cover = f.cover_path ? mediaUrl(f.cover_path) : coverIn(f.id);
                 const kids = childrenOf(cats, f.id).length;
                 return (
                   <li key={f.id} className="card list-item folder-row">
@@ -170,6 +197,7 @@ export default function AlbumTab({ store }: StoreProps) {
                       <button className="btn icon-btn ghost" aria-label={`Move ${f.name} up`} disabled={i === 0} onClick={() => move(f, -1)}><ArrowUp size={18} /></button>
                       <button className="btn icon-btn ghost" aria-label={`Move ${f.name} down`} disabled={i === list.length - 1} onClick={() => move(f, 1)}><ArrowDown size={18} /></button>
                       </>}
+                      <button className="btn icon-btn ghost" aria-label={`Thumbnail for ${f.name}`} title="Thumbnail" onClick={() => setThumbMenu(f)}><ImageIcon size={18} /></button>
                       <button className="btn icon-btn ghost" aria-label={`Rename ${f.name}`} onClick={() => setNaming({ id: f.id, parent: f.parent_id, name: f.name, kind: f.kind ?? "cake" })}><Pencil size={18} /></button>
                       <button className="btn icon-btn ghost danger" aria-label={`Delete ${f.name}`} onClick={() => removeFolder(f)}><Trash2 size={18} /></button>
                     </div>
@@ -222,6 +250,18 @@ export default function AlbumTab({ store }: StoreProps) {
             <div className="stack tight">
               <h2 className="h3 row"><LayoutGrid size={20} />Main page sections</h2>
               <p className="small muted">Customers see 🎂 Cakes first, then these sections A to Z (e.g. Chocolates, Decorations, Gift Hampers).</p>
+              <div className="card list-item folder-row">
+                <div className="li-btn" style={{ cursor: "default" }}>
+                  {store.cakes_cover_path ? <img className="thumb" src={mediaUrl(store.cakes_cover_path)} alt="" width={64} height={64} /> : <span className="thumb" style={{ fontSize: 28 }}>🎂</span>}
+                  <span className="li-main">
+                    <span className="li-title">Cakes</span>
+                    <span className="small muted">Always first · Regular, Customize & Own order</span>
+                  </span>
+                </div>
+                <div className="row folder-actions" style={{ gap: 0 }}>
+                  <button className="btn sm ghost" onClick={() => setThumbMenu("cakes")}><ImageIcon size={16} />Thumbnail</button>
+                </div>
+              </div>
               {sectionRoots.length > 0 ? renderFolders(sectionRoots, true) : <p className="small muted">No sections yet.</p>}
               <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => setNaming({ parent: null, name: "", kind: "section" })}><FolderPlus size={16} />New main page section</button>
             </div>
@@ -278,6 +318,40 @@ export default function AlbumTab({ store }: StoreProps) {
             <p className="hint">Customers will see this name as a choice. Folders can go {MAX_DEPTH} levels deep.</p>
           </form>
         </Sheet>
+      )}
+      {thumbMenu && (
+        <Sheet onClose={() => setThumbMenu(null)} label="Thumbnail">
+          <div className="sheet-body stack">
+            <h2 className="h2">Thumbnail · {thumbMenu === "cakes" ? "Cakes" : thumbMenu.name}</h2>
+            {(() => {
+              const cur = thumbMenu === "cakes" ? store.cakes_cover_path : thumbMenu.cover_path;
+              const auto = thumbMenu === "cakes" ? undefined : coverIn(thumbMenu.id);
+              const shown = cur ? mediaUrl(cur) : auto;
+              return (
+                <>
+                  <div className="photo-tile" style={{ width: 180, alignSelf: "center" }}>
+                    {shown ? <img src={shown} alt="" /> : <span className="ph-fallback" style={{ height: "100%" }}><ImageIcon size={36} /></span>}
+                  </div>
+                  <p className="small muted center">{cur ? "Your chosen thumbnail. Customers see it on the box." : "No thumbnail chosen — the first photo inside is shown."}</p>
+                  <div className="grid-2">
+                    <label className="btn">
+                      <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) setThumb({ src: URL.createObjectURL(f), target: thumbMenu }); e.target.value = ""; }} />
+                      <ImagePlus size={18} />Choose photo
+                    </label>
+                    <label className="btn">
+                      <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) setThumb({ src: URL.createObjectURL(f), target: thumbMenu }); e.target.value = ""; }} />
+                      <Camera size={18} />Take photo
+                    </label>
+                  </div>
+                  {cur && <button className="btn ghost danger" disabled={busy} onClick={() => saveThumb(thumbMenu, null)}><Trash2 size={18} />Remove thumbnail</button>}
+                </>
+              );
+            })()}
+          </div>
+        </Sheet>
+      )}
+      {thumb && (
+        <PhotoEditor src={thumb.src} title="Adjust thumbnail" onCancel={() => setThumb(null)} onSave={(blob) => saveThumb(thumb.target, blob)} />
       )}
       {adding && folder && (
         <AddPhotos store={store} cats={cats} initialCat={folder} onClose={() => setAdding(false)}

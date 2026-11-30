@@ -45,11 +45,13 @@ export interface PublicStore {
   protect_photos?: boolean;
   /** Shop name + © burned into new photos and shown over photos on the menu. */
   watermark_photos?: boolean;
+  /** Thumbnail the owner chose for the "Cakes" box on the main page. */
+  cakes_cover_path?: string | null;
   delivery_rates?: DeliveryRate[] | null;
 }
 
 export type PublicMenu =
-  | { available: true; store: PublicStore; categories: { id: string; name: string; parent_id?: string | null; kind?: "cake" | "section" }[]; cakes: PublicCake[] }
+  | { available: true; store: PublicStore; categories: { id: string; name: string; parent_id?: string | null; kind?: "cake" | "section"; cover_path?: string | null }[]; cakes: PublicCake[] }
   | { available: false; store: Pick<PublicStore, "name" | "branch" | "phone" | "logo_path"> };
 
 export type EffectiveStatus = "trial" | "active" | "expired" | "suspended";
@@ -69,7 +71,7 @@ export interface Store extends PublicStore {
   effective_status?: EffectiveStatus;
 }
 
-export interface Category { id: string; store_id: string; name: string; sort_order: number; created_at: string; parent_id: string | null; kind?: "cake" | "section" }
+export interface Category { id: string; store_id: string; name: string; sort_order: number; created_at: string; parent_id: string | null; kind?: "cake" | "section"; cover_path?: string | null }
 
 export interface CakePhoto { id: string; store_id: string; cake_id: string; path: string; thumb_path: string | null; sort_order: number; watermarked?: boolean }
 

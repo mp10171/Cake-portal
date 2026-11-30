@@ -45,7 +45,7 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
       const ids = subtreeIds(folders, f.id);
       const items = cakes.filter((c) => c.category_id && ids.has(c.category_id));
       const ph = items.find((c) => c.photos[0])?.photos[0];
-      m.set(f.id, { count: items.length, cover: mediaUrl(ph?.thumb ?? ph?.path) });
+      m.set(f.id, { count: items.length, cover: mediaUrl(f.cover_path ?? ph?.thumb ?? ph?.path) });
     }
     return m;
   }, [folders, cakes]);
@@ -80,12 +80,12 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
   );
 
   return (
-    <section id="album-top" className="album-browser" aria-label="Bakery items">
+    <section id="album-top" className="album-browser" aria-label="Our products">
       {folder === null ? (
         <div className="welcome reveal">
           <p className="welcome-hi">Welcome to {store.name} 👋</p>
           <h2 className="welcome-q">How may I help you?</h2>
-          <p className="welcome-select">Bakery items 👇</p>
+          <p className="welcome-select">Our Products 👇</p>
         </div>
       ) : (
         <nav className="crumbs" aria-label="You are here">
@@ -102,7 +102,7 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
       {/* Home: Cakes + sections A→Z */}
       {folder === null && (
         <ul className="folder-grid home-boxes">
-          <li><FolderTile emoji="🎂" name="Cakes" countText="3 choices" cover={firstPhoto([...regular, ...best, ...cakePhotos])} variant="cakes" onClick={() => open(CAKES)} /></li>
+          <li><FolderTile emoji="🎂" name="Cakes" countText="3 choices" cover={store.cakes_cover_path ? mediaUrl(store.cakes_cover_path) : firstPhoto([...regular, ...best, ...cakePhotos])} variant="cakes" onClick={() => open(CAKES)} /></li>
           {sections.map((f) => {
             const n = countOf(f.id);
             return <li key={f.id}><FolderTile emoji={sectionEmoji(f.name)} name={f.name} countText={n ? `${n} item${n === 1 ? "" : "s"}` : "Coming soon"} cover={stats.get(f.id)?.cover} sub={childrenOf(folders, f.id).length > 0} onClick={() => open(f.id)} /></li>;

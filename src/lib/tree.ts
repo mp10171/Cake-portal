@@ -1,5 +1,5 @@
 /** Folder tree helpers for nested categories (max 4 levels). */
-export interface FolderLike { id: string; name: string; parent_id?: string | null; sort_order?: number; kind?: FolderKind }
+export interface FolderLike { id: string; name: string; parent_id?: string | null; sort_order?: number; kind?: FolderKind; cover_path?: string | null }
 /** Top-level folders: "cake" = inside Cakes › Customize cakes, "section" = on the main page (Chocolates, Gift Hampers…). */
 export type FolderKind = "cake" | "section";
 

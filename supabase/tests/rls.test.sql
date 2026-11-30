@@ -382,5 +382,20 @@ begin
   exception when check_violation then null; end;
 end $$;
 
+-- thumbnails: owner A sets a section thumbnail and the Cakes box thumbnail; shown on the public menu
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-0000000000a1","role":"authenticated","email":"owner-a@test.local"}';
+update public.categories set cover_path = '10000000-0000-0000-0000-00000000000a/thumb-1.jpg'
+  where store_id = '10000000-0000-0000-0000-00000000000a' and name = 'Gift Hampers';
+update public.stores set cakes_cover_path = '10000000-0000-0000-0000-00000000000a/thumb-2.jpg' where id = '10000000-0000-0000-0000-00000000000a';
+reset role;
+do $$
+begin
+  update public.stores set status = 'active' where id = '10000000-0000-0000-0000-00000000000a';
+  assert public.get_public_menu('test-a') -> 'store' ->> 'cakes_cover_path' like '%thumb-2.jpg', 'cakes thumbnail on menu';
+  assert exists (select 1 from jsonb_array_elements(public.get_public_menu('test-a') -> 'categories') e
+                 where e ->> 'name' = 'Gift Hampers' and e ->> 'cover_path' like '%thumb-1.jpg'), 'section thumbnail on menu';
+end $$;
+
 select 'ALL RLS TESTS PASSED' as result;
 rollback;
