@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CakeSlice, ChevronLeft, ChevronRight, Crop, ImagePlus, Plus, Search, Star, Trash2, X } from "lucide-react";
+import { Camera, CakeSlice, ChevronLeft, ChevronRight, Crop, ImagePlus, Plus, Search, Star, Trash2, X } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import type { Cake, CakePhoto, Category } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
@@ -280,6 +280,12 @@ function CakeForm({ storeId, watermark, photoLimit, cake, categories, usedFlavou
               <ImagePlus size={28} />
               <span>Drop photos here or <u>tap to choose</u></span>
               <span className="xs" style={{ fontWeight: 400 }}>Resized to 1200px on your phone before upload · your own photos only</span>
+            </label>
+          )}
+          {photos.length < photoLimit && (
+            <label className="btn camera-btn">
+              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+              <Camera size={20} />Take photo with camera
             </label>
           )}
         </div>

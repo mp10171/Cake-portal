@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, CakeSlice, Crop, ChevronRight, EyeOff, FolderPlus, Folder, Home, ImagePlus, Images, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, Camera, ArrowUp, CakeSlice, Crop, ChevronRight, EyeOff, FolderPlus, Folder, Home, ImagePlus, Images, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import type { Cake, Category } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
@@ -328,6 +328,10 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
           <span>Drop photos here or <u>tap to choose</u> — many at once</span>
           <span className="xs" style={{ fontWeight: 400 }}>Each photo gets a design code ({(pathOf(cats, catId)[0]?.name ?? "D").replace(/[^A-Za-z]/g, "").charAt(0).toUpperCase() || "D"}-1, -2 …). Use only your own photos.</span>
         </label>
+        <label className="btn camera-btn">
+          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+          <Camera size={20} />Take photo with camera
+        </label>
         {files.length > 0 && (
           <ul className="album-grid">
             {files.map((f) => (
@@ -431,6 +435,10 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
             <label className="btn sm">
               <input type="file" accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) setEditorSrc({ src: URL.createObjectURL(f), fresh: true }); e.target.value = ""; }} />
               <RefreshCw size={16} />Replace photo
+            </label>
+            <label className="btn sm" aria-label="Take new photo with camera">
+              <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) setEditorSrc({ src: URL.createObjectURL(f), fresh: true }); e.target.value = ""; }} />
+              <Camera size={16} />Camera
             </label>
           </div>
         </div>

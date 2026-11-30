@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CakeSlice, Crop, ImagePlus, Plus, RefreshCw, Trash2, X } from "lucide-react";
+import { Camera, CakeSlice, Crop, ImagePlus, Plus, RefreshCw, Trash2, X } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import type { Cake } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
@@ -172,6 +172,10 @@ function RegularForm({ store, cake, onClose, onSaved }: { store: StoreProps["sto
             <label className="btn sm">
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setEditor(URL.createObjectURL(f)); e.target.value = ""; }} />
               {preview ? <><RefreshCw size={16} />Change photo</> : <><ImagePlus size={16} />Add photo</>}
+            </label>
+            <label className="btn sm">
+              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) setEditor(URL.createObjectURL(f)); e.target.value = ""; }} />
+              <Camera size={16} />Take photo
             </label>
             {existing && !photo && <button className="btn sm" onClick={() => setEditor(mediaUrl(existing.path)!)}><Crop size={16} />Adjust photo</button>}
           </div>
