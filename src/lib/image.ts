@@ -97,8 +97,67 @@ export async function compressImage(file: Blob, maxSize = 1200, quality = 0.8, w
 }
 
 /** Full image (1200px) + grid thumbnail (480px). With `watermark`, the shop name is burned into both. */
-export async function makeCakeImages(file: File, watermark?: string): Promise<{ full: Blob; thumb: Blob }> {
+export async function makeCakeImages(file: Blob, watermark?: string): Promise<{ full: Blob; thumb: Blob }> {
   const full = await compressImage(file, 1200, 0.8, watermark);
   const thumb = await compressImage(full, 480, 0.72);
   return { full, thumb };
+}
+
+/* ---------- Square crop (photo editor + automatic centre crop) ---------- */
+export interface CropState { scale: number; x: number; y: number; rotate: number } // x/y in frame px, rotate in degrees (0/90/180/270)
+
+export async function loadImageEl(src: string): Promise<HTMLImageElement> {
+  const img = new Image();
+  img.crossOrigin = "anonymous"; // Supabase public storage sends CORS headers, so the canvas stays exportable
+  img.decoding = "async";
+  img.src = src;
+  await img.decode();
+  return img;
+}
+
+/** Rotated natural size. */
+export function rotatedSize(img: { naturalWidth: number; naturalHeight: number }, rotate: number) {
+  const r = ((rotate % 360) + 360) % 360;
+  return r === 90 || r === 270 ? { w: img.naturalHeight, h: img.naturalWidth } : { w: img.naturalWidth, h: img.naturalHeight };
+}
+
+export function coverScale(w: number, h: number, frame: number) { return Math.max(frame / w, frame / h); }
+export function containScale(w: number, h: number, frame: number) { return Math.min(frame / w, frame / h); }
+
+/** Keep the photo covering the frame where it is big enough; centre it on an axis where it is smaller. */
+export function clampCrop(c: CropState, w: number, h: number, frame: number): CropState {
+  const sw = w * c.scale, sh = h * c.scale;
+  const mx = Math.max(0, (sw - frame) / 2), my = Math.max(0, (sh - frame) / 2);
+  return { ...c, x: sw <= frame ? 0 : Math.min(mx, Math.max(-mx, c.x)), y: sh <= frame ? 0 : Math.min(my, Math.max(-my, c.y)) };
+}
+
+/** Render the square crop to a JPEG (white background where the photo does not cover). */
+export async function renderSquareCrop(img: HTMLImageElement, c: CropState, frame: number, out = 1600): Promise<Blob> {
+  const k = out / frame;
+  const canvas = document.createElement("canvas");
+  canvas.width = out; canvas.height = out;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, out, out);
+  ctx.imageSmoothingQuality = "high";
+  ctx.translate(out / 2 + c.x * k, out / 2 + c.y * k);
+  ctx.rotate((c.rotate * Math.PI) / 180);
+  ctx.scale(c.scale * k, c.scale * k);
+  ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.92));
+  if (!blob) throw new Error("Could not process photo");
+  return blob;
+}
+
+/** Automatic centre "fill square" crop for photos the owner did not adjust. */
+export async function autoSquare(file: Blob): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await loadImageEl(url);
+    const frame = 1000;
+    const s = coverScale(img.naturalWidth, img.naturalHeight, frame);
+    return await renderSquareCrop(img, { scale: s, x: 0, y: 0, rotate: 0 }, frame);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

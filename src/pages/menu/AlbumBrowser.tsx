@@ -115,10 +115,10 @@ export default function AlbumBrowser({ store, folders, cakes, onOpen, titleOf }:
 function SpecialTile({ onClick }: { onClick: () => void }) {
   return (
     <button className="folder-tile special" onClick={onClick} aria-label="Special cake order — tell us your own design">
-      <span className="folder-cover special-cover"><Wand2 size={40} /><span>Your own design</span></span>
+      <span className="folder-cover special-cover"><span className="special-inner"><Wand2 size={40} /><span>Custom design or photo cake</span></span></span>
       <span className="folder-body">
         <span className="folder-name">✨ Special cake order</span>
-        <span className="folder-count">Custom design or photo cake</span>
+        <span className="folder-count">Your own design</span>
       </span>
       <ChevronRight size={20} className="folder-go" />
     </button>

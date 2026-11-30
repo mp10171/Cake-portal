@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, CakeSlice, ChevronRight, EyeOff, FolderPlus, Folder, Home, ImagePlus, Images, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CakeSlice, Crop, ChevronRight, EyeOff, FolderPlus, Folder, Home, ImagePlus, Images, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import type { Cake, Category } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
-import { makeCakeImages } from "../../lib/image";
+import { autoSquare, makeCakeImages } from "../../lib/image";
+import PhotoEditor from "../../components/PhotoEditor";
 import { watermarkFor } from "../../lib/protect";
 import { formatKg } from "../../lib/format";
 import { mediaUrl } from "../../config";
@@ -244,7 +245,7 @@ export default function AlbumTab({ store }: StoreProps) {
   );
 }
 
-type Pending = { key: string; file: File; preview: string };
+type Pending = { key: string; file: File; preview: string; edited?: Blob };
 
 function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
   store: StoreProps["store"]; cats: Category[]; initialCat: string;
@@ -256,6 +257,7 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
   const [drag, setDrag] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [adjusting, setAdjusting] = useState<(Pending & { src: string }) | null>(null);
 
   useEffect(() => () => files.forEach((f) => URL.revokeObjectURL(f.preview)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -283,11 +285,13 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
           is_visible: true, is_sample: false,
         }).select("id").single();
         if (error) throw error;
-        const { full, thumb } = await makeCakeImages(files[i].file, watermarkFor(store));
+        const square = files[i].edited ?? await autoSquare(files[i].file);
+        const wm = watermarkFor(store);
+        const { full, thumb } = await makeCakeImages(square, wm);
         const base = `${store.id}/cakes/${cake.id}/${uid()}`;
         await uploadMedia(`${base}.jpg`, full);
         await uploadMedia(`${base}_t.jpg`, thumb);
-        const { error: pErr } = await supabase.from("cake_photos").insert({ store_id: store.id, cake_id: cake.id, path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, sort_order: 0 });
+        const { error: pErr } = await supabase.from("cake_photos").insert({ store_id: store.id, cake_id: cake.id, path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, sort_order: 0, watermarked: !!wm });
         if (pErr) { await supabase.from("cakes").delete().eq("id", cake.id); throw pErr; }
         ok++;
       } catch (e) {
@@ -328,16 +332,26 @@ function AddPhotos({ store, cats, initialCat, onClose, onDone }: {
           <ul className="album-grid">
             {files.map((f) => (
               <li key={f.key} className="photo-tile">
-                <img src={f.preview} alt="" />
-                <div className="acts" style={{ justifyContent: "flex-end" }}>
+                <img src={f.preview} alt="" style={{ objectFit: "cover" }} />
+                {f.edited && <span className="tag butter cover">Adjusted</span>}
+                <div className="acts">
+                  <button type="button" aria-label="Adjust photo (crop, zoom)" disabled={!!progress} onClick={() => setAdjusting({ ...f, src: URL.createObjectURL(f.file) })}><Crop size={18} /></button>
                   <button type="button" aria-label="Remove" disabled={!!progress} onClick={() => { URL.revokeObjectURL(f.preview); setFiles((cur) => cur.filter((x) => x.key !== f.key)); }}><X size={18} /></button>
                 </div>
               </li>
             ))}
           </ul>
         )}
+        {files.length > 0 && <p className="hint">Tap <Crop size={13} style={{ verticalAlign: -2 }} /> on a photo to crop / zoom it. Photos you don’t adjust are centred automatically into a square.</p>}
         {err && <p className="banner err" role="alert">{err}</p>}
       </div>
+      {adjusting && (
+        <PhotoEditor src={adjusting.src} onCancel={() => setAdjusting(null)}
+          onSave={(blob) => {
+            setFiles((cur) => cur.map((x) => (x.key === adjusting.key ? { ...x, edited: blob, preview: URL.createObjectURL(blob) } : x)));
+            setAdjusting(null);
+          }} />
+      )}
     </Sheet>
   );
 }
@@ -352,6 +366,7 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
   const [visible, setVisible] = useState(cake.is_visible);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [editorSrc, setEditorSrc] = useState<{ src: string; fresh: boolean } | null>(null);
   const photo = cake.cake_photos?.[0];
 
   async function save() {
@@ -366,26 +381,31 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
     onDone("Saved");
   }
 
-  async function replace(file?: File) {
-    if (!file) return;
-    setBusy("Uploading…"); setErr(null);
+  /** Save an adjusted/replaced square photo. `fresh` = a newly chosen file (never watermarked yet). */
+  async function savePhoto(blob: Blob, fresh: boolean) {
+    setBusy("Saving photo…"); setErr(null);
     try {
-      const { full, thumb } = await makeCakeImages(file, watermarkFor(store));
+      const already = !fresh && !!photo?.watermarked;
+      const wm = already ? undefined : watermarkFor(store);
+      const { full, thumb } = await makeCakeImages(blob, wm);
       const base = `${store.id}/cakes/${cake.id}/${uid()}`;
       await uploadMedia(`${base}.jpg`, full);
       await uploadMedia(`${base}_t.jpg`, thumb);
+      const watermarked = already || !!wm;
       if (photo) {
-        const { error } = await supabase.from("cake_photos").update({ path: `${base}.jpg`, thumb_path: `${base}_t.jpg` }).eq("id", photo.id);
+        const { error } = await supabase.from("cake_photos").update({ path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, watermarked }).eq("id", photo.id);
         if (error) throw error;
         await removeMedia([photo.path, photo.thumb_path]);
       } else {
-        const { error } = await supabase.from("cake_photos").insert({ store_id: store.id, cake_id: cake.id, path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, sort_order: 0 });
+        const { error } = await supabase.from("cake_photos").insert({ store_id: store.id, cake_id: cake.id, path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, sort_order: 0, watermarked });
         if (error) throw error;
       }
-      onDone("Photo replaced");
+      setEditorSrc(null);
+      onDone(fresh ? "Photo replaced" : "Photo adjusted");
     } catch (e) {
       setErr(errMsg(e));
       setBusy(null);
+      throw e;
     }
   }
 
@@ -406,10 +426,13 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
       <div className="sheet-body stack">
         <div className="row between">
           <h2 className="h2">{cake.code ?? "Photo"}</h2>
-          <label className="btn sm">
-            <input type="file" accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => { void replace(e.target.files?.[0]); e.target.value = ""; }} />
-            <RefreshCw size={16} />Replace photo
-          </label>
+          <div className="row" style={{ gap: 6 }}>
+            {photo && <button className="btn sm" disabled={!!busy} onClick={() => setEditorSrc({ src: mediaUrl(photo.path)!, fresh: false })}><Crop size={16} />Adjust photo</button>}
+            <label className="btn sm">
+              <input type="file" accept="image/*" className="sr-only" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; if (f) setEditorSrc({ src: URL.createObjectURL(f), fresh: true }); e.target.value = ""; }} />
+              <RefreshCw size={16} />Replace photo
+            </label>
+          </div>
         </div>
         <div className="grid-2 collapse">
           <label className="field"><span>Folder</span>
@@ -434,6 +457,10 @@ function EditPhoto({ store, cake, cats, onClose, onDone }: {
           <span className="switch"><input type="checkbox" checked={visible} onChange={(e) => setVisible(e.target.checked)} /><span /></span></label>
         {err && <p className="banner err" role="alert">{err}</p>}
       </div>
+      {editorSrc && (
+        <PhotoEditor src={editorSrc.src} title={editorSrc.fresh ? "Set up new photo" : "Adjust photo"}
+          onCancel={() => setEditorSrc(null)} onSave={(blob) => savePhoto(blob, editorSrc.fresh)} />
+      )}
     </Sheet>
   );
 }

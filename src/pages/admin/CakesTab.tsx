@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { CakeSlice, ChevronLeft, ChevronRight, ImagePlus, Plus, Search, Star, Trash2, X } from "lucide-react";
+import { CakeSlice, ChevronLeft, ChevronRight, Crop, ImagePlus, Plus, Search, Star, Trash2, X } from "lucide-react";
 import type { StoreProps } from "./AdminApp";
 import type { Cake, CakePhoto, Category } from "../../lib/types";
 import { errMsg, removeMedia, supabase, uid, uploadMedia } from "../../lib/supabase";
 import { makeCakeImages } from "../../lib/image";
+import PhotoEditor from "../../components/PhotoEditor";
 import { watermarkFor } from "../../lib/protect";
 import { formatINR, formatKg } from "../../lib/format";
 import { mediaUrl, PLANS } from "../../config";
@@ -108,7 +109,7 @@ export default function CakesTab({ store, go }: StoreProps) {
   );
 }
 
-type PhotoItem = { kind: "existing"; photo: CakePhoto; preview: string } | { kind: "new"; key: string; file: File; preview: string };
+type PhotoItem = { kind: "existing"; photo: CakePhoto; preview: string } | { kind: "new"; key: string; file: File; preview: string; edited?: Blob };
 const WEIGHTS = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 
 function CakeForm({ storeId, watermark, photoLimit, cake, categories, usedFlavours, onClose, onSaved }: {
@@ -137,6 +138,7 @@ function CakeForm({ storeId, watermark, photoLimit, cake, categories, usedFlavou
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
+  const [adjust, setAdjust] = useState<{ key: string; src: string } | null>(null);
 
   useEffect(() => () => photos.forEach((p) => p.kind === "new" && URL.revokeObjectURL(p.preview)), []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -211,11 +213,11 @@ function CakeForm({ storeId, watermark, photoLimit, cake, categories, usedFlavou
           continue;
         }
         setBusy(`Uploading photo ${++uploaded} of ${newCount}…`);
-        const { full, thumb } = await makeCakeImages(item.file, watermark);
+        const { full, thumb } = await makeCakeImages(item.edited ?? item.file, watermark);
         const base = `${storeId}/cakes/${cakeId}/${uid()}`;
         await uploadMedia(`${base}.jpg`, full);
         await uploadMedia(`${base}_t.jpg`, thumb);
-        const { error } = await supabase.from("cake_photos").insert({ store_id: storeId, cake_id: cakeId, path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, sort_order: i });
+        const { error } = await supabase.from("cake_photos").insert({ store_id: storeId, cake_id: cakeId, path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, sort_order: i, watermarked: !!watermark });
         if (error) { await removeMedia([`${base}.jpg`, `${base}_t.jpg`]); throw error; }
       }
       onSaved(cake ? "Cake saved" : "Cake added to your menu");
@@ -261,6 +263,7 @@ function CakeForm({ storeId, watermark, photoLimit, cake, categories, usedFlavou
                   {i === 0 && <span className="tag butter cover">Cover</span>}
                   <div className="acts">
                     <button type="button" aria-label="Move photo left" onClick={() => movePhoto(i, -1)} disabled={i === 0}><ChevronLeft size={20} /></button>
+                    {p.kind === "new" && <button type="button" aria-label="Adjust photo (crop, zoom)" onClick={() => setAdjust({ key: p.key, src: URL.createObjectURL(p.file) })}><Crop size={18} /></button>}
                     <button type="button" aria-label="Remove photo" onClick={() => removePhoto(i)}><X size={20} /></button>
                     <button type="button" aria-label="Move photo right" onClick={() => movePhoto(i, 1)} disabled={i === photos.length - 1}><ChevronRight size={20} /></button>
                   </div>
@@ -333,6 +336,13 @@ function CakeForm({ storeId, watermark, photoLimit, cake, categories, usedFlavou
         </div>
         {err && <p className="banner err" role="alert">{err}</p>}
       </form>
+      {adjust && (
+        <PhotoEditor src={adjust.src} onCancel={() => setAdjust(null)}
+          onSave={(blob) => {
+            setPhotos((cur) => cur.map((x) => (x.kind === "new" && x.key === adjust.key ? { ...x, edited: blob, preview: URL.createObjectURL(blob) } : x)));
+            setAdjust(null);
+          }} />
+      )}
     </Sheet>
   );
 }

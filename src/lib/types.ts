@@ -64,7 +64,7 @@ export interface Store extends PublicStore {
 
 export interface Category { id: string; store_id: string; name: string; sort_order: number; created_at: string; parent_id: string | null }
 
-export interface CakePhoto { id: string; store_id: string; cake_id: string; path: string; thumb_path: string | null; sort_order: number }
+export interface CakePhoto { id: string; store_id: string; cake_id: string; path: string; thumb_path: string | null; sort_order: number; watermarked?: boolean }
 
 export interface Cake {
   id: string;

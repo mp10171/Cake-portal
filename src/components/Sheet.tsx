@@ -24,6 +24,8 @@ export default function Sheet({ onClose, label, children, footer }: { onClose: (
       closeRef.current();
     };
     const onKey = (e: KeyboardEvent) => {
+      const sheets = document.querySelectorAll(".sheet");
+      if (sheets[sheets.length - 1] !== ref.current) return; // only the top-most sheet reacts
       if (e.key === "Escape" && !document.querySelector('[role="alertdialog"]')) closeRef.current();
       if (e.key === "Tab" && ref.current) {
         const f = ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])');
