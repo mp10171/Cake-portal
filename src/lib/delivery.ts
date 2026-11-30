@@ -69,3 +69,15 @@ export function deliveryLine(pick: DeliveryPick | null, address?: string): strin
   const charge = pick.charge != null ? ` – ${formatINR(pick.charge)}` : " – please tell delivery charge";
   return `Home delivery (${pick.label})${charge}${addr}`;
 }
+
+/** Customer's location for home delivery (from the phone's GPS). */
+export interface CustomerLocation { lat: number; lng: number; accuracy?: number }
+
+/** Google Maps link the delivery person can open — works in WhatsApp on any phone. */
+export function mapsLink(l: CustomerLocation): string {
+  return `https://maps.google.com/?q=${l.lat.toFixed(6)},${l.lng.toFixed(6)}`;
+}
+
+export function locationLine(l: CustomerLocation | null | undefined): string[] {
+  return l ? [`📍 My location: ${mapsLink(l)}`] : [];
+}

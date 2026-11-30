@@ -22,3 +22,13 @@ describe("delivery charges by distance", () => {
     expect(t).toContain("*Total with delivery: ₹580*");
   });
 });
+
+describe("delivery location", () => {
+  it("adds a Google Maps link to the delivery order", () => {
+    const loc = { lat: 23.0469, lng: 72.6633, accuracy: 15 };
+    const t = regularOrderText({ name: "Shop" }, { name: "Truffle", size: { label: "1 kg", price: 480 }, qty: 1, mode: "delivery", address: "A-1", location: loc });
+    expect(t).toContain("📍 My location: https://maps.google.com/?q=23.046900,72.663300");
+    const pickup = regularOrderText({ name: "Shop" }, { name: "Truffle", size: { label: "1 kg", price: 480 }, qty: 1, mode: "pickup", location: loc });
+    expect(pickup).not.toContain("📍");
+  });
+});

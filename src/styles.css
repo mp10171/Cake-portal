@@ -726,3 +726,9 @@ html, body { overflow-x: clip; }            /* never let one wide element make t
 .folder-tile, .album-tile, .regular-card, .special-bar, .fav-card, .cake-card { touch-action: manipulation; }
 .folder-emoji { position: absolute; top: 8px; left: 8px; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-sm); font-size: 22px; line-height: 1; }
 .home-boxes .folder-name { font-size: 1rem; }
+
+/* Delivery location (customer GPS → map link in WhatsApp) */
+.location-btn { border-style: dashed; border-color: var(--primary); color: var(--primary); min-height: 52px; }
+.location-ok { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--green-soft); border: 1px solid color-mix(in srgb, var(--green) 35%, transparent); }
+.location-pin { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--green); color: #fff; flex-shrink: 0; }
+.err-text { color: var(--danger, #b3261e); }

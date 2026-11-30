@@ -1,4 +1,4 @@
-import { deliveryLine, type DeliveryPick } from "./delivery";
+import { deliveryLine, locationLine, type CustomerLocation, type DeliveryPick } from "./delivery";
 import { formatDate, formatINR } from "./format";
 
 /** One size option of a regular cake, e.g. { label: "1 kg", grams: 1000, price: 480 } */
@@ -36,6 +36,7 @@ export function regularOrderText(store: StoreLike, o: {
   name: string; flavour?: string | null; size: CakeSize; qty: number; message?: string;
   mode?: "pickup" | "delivery"; address?: string; date?: string; time?: string; customer?: string; cakeLink?: string;
   delivery?: DeliveryPick | null;
+  location?: CustomerLocation | null;
 }): string {
   const cakes = o.size.price * o.qty;
   const charge = o.mode === "delivery" ? o.delivery?.charge ?? null : null;
@@ -48,6 +49,7 @@ export function regularOrderText(store: StoreLike, o: {
     `Quantity: ${o.qty}${o.qty > 1 ? ` → ${formatINR(o.size.price * o.qty)}` : ""}`,
     `Message on cake: ${o.message?.trim() || "-"}`,
     o.mode === "delivery" ? deliveryLine(o.delivery ?? null, o.address || "-") : `Pickup from shop`,
+    ...(o.mode === "delivery" ? locationLine(o.location) : []),
     ...(charge != null ? [`*Total with delivery: ${formatINR(cakes + charge)}*`] : []),
     `${o.mode === "delivery" ? "Delivery" : "Pickup"} on: ${when}`,
     `Name: ${o.customer?.trim() || "-"}`,

@@ -1,12 +1,14 @@
-import { Bike, Store as StoreIcon } from "lucide-react";
+import { useState } from "react";
+import { Bike, Check, Loader2, LocateFixed, MapPin, Store as StoreIcon, X } from "lucide-react";
 import { formatINR } from "../../lib/format";
-import { cleanRates, rangeLabel, type DistanceChoice } from "../../lib/delivery";
+import { cleanRates, mapsLink, rangeLabel, type CustomerLocation, type DistanceChoice } from "../../lib/delivery";
 import type { PublicStore } from "../../lib/types";
 
 /** Pickup / Home delivery choice, distance range (charge) and address — shared by the order sheets. */
-export default function DeliveryFields({ store, mode, setMode, distance, setDistance, address, setAddress, pickupLabel = "Pickup from shop" }: {
+export default function DeliveryFields({ store, mode, setMode, distance, setDistance, address, setAddress, location, setLocation, pickupLabel = "Pickup from shop" }: {
   store: PublicStore; mode: "pickup" | "delivery"; setMode: (m: "pickup" | "delivery") => void;
-  distance: DistanceChoice; setDistance: (d: DistanceChoice) => void; address: string; setAddress: (a: string) => void; pickupLabel?: string;
+  distance: DistanceChoice; setDistance: (d: DistanceChoice) => void; address: string; setAddress: (a: string) => void;
+  location: CustomerLocation | null; setLocation: (l: CustomerLocation | null) => void; pickupLabel?: string;
 }) {
   const rates = cleanRates(store.delivery_rates);
   if (!store.delivery_available)
@@ -35,6 +37,49 @@ export default function DeliveryFields({ store, mode, setMode, distance, setDist
           <textarea className="input" rows={2} maxLength={200} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, society, area, landmark" autoComplete="street-address" />
         </label>
       )}
+      {mode === "delivery" && <LocationPicker location={location} setLocation={setLocation} />}
     </>
+  );
+}
+
+type LocState = "idle" | "loading" | "denied" | "error";
+
+/** "Share my location": the phone's GPS position goes into the WhatsApp message as a Google Maps link. */
+function LocationPicker({ location, setLocation }: { location: CustomerLocation | null; setLocation: (l: CustomerLocation | null) => void }) {
+  const [state, setState] = useState<LocState>("idle");
+  const supported = typeof navigator !== "undefined" && "geolocation" in navigator;
+
+  function locate() {
+    if (!supported) return setState("error");
+    setState("loading");
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setLocation({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }); setState("idle"); },
+      (e) => setState(e.code === e.PERMISSION_DENIED ? "denied" : "error"),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 },
+    );
+  }
+
+  return (
+    <div className="field location-box">
+      <span className="label">Delivery location</span>
+      {location ? (
+        <div className="location-ok">
+          <span className="location-pin"><Check size={18} /></span>
+          <span className="stack" style={{ gap: 0, flex: 1, minWidth: 0 }}>
+            <strong>Location added</strong>
+            <span className="xs muted">{location.accuracy ? `Accurate to about ${location.accuracy} m · ` : ""}<a href={mapsLink(location)} target="_blank" rel="noopener noreferrer">View on map</a></span>
+          </span>
+          <button type="button" className="btn icon-btn ghost" onClick={locate} aria-label="Update my location"><LocateFixed size={18} /></button>
+          <button type="button" className="btn icon-btn ghost" onClick={() => setLocation(null)} aria-label="Remove location"><X size={18} /></button>
+        </div>
+      ) : (
+        <button type="button" className="btn block location-btn" onClick={locate} disabled={state === "loading"}>
+          {state === "loading" ? <><Loader2 size={20} className="spin" />Finding your location…</> : <><MapPin size={20} />Share my current location</>}
+        </button>
+      )}
+      {state === "denied" && <span className="hint err-text">Location permission is off. Allow location for this site in your browser settings, or just type your address.</span>}
+      {state === "error" && <span className="hint err-text">Couldn't get your location. Turn on GPS/Location and try again, or type your address.</span>}
+      <span className="hint">The delivery person gets a map link. 📍 For <strong>live location</strong>: after sending, tap 📎 in WhatsApp → Location → <em>Share live location</em>.</span>
+    </div>
   );
 }

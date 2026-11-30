@@ -1,5 +1,5 @@
 import DeliveryFields from "./DeliveryFields";
-import { pickDelivery } from "../../lib/delivery";
+import { pickDelivery, type CustomerLocation } from "../../lib/delivery";
 import { useEffect, useRef, useState } from "react";
 import { CakeSlice, Check, MessageCircle, Minus, Phone, Plus, Share2 } from "lucide-react";
 import Sheet from "../../components/Sheet";
@@ -55,6 +55,7 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
   const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
   const [address, setAddress] = useState("");
   const [distance, setDistance] = useState("");
+  const [location, setLocation] = useState<CustomerLocation | null>(null);
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [customer, setCustomer] = useState("");
@@ -70,7 +71,7 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
   const pick = delivering ? pickDelivery(store.delivery_rates, distance) : null;
   const deliveryCharge = pick?.charge ?? 0;
   const grand = (size?.price ?? 0) * qty + deliveryCharge;
-  const text = size ? regularOrderText(store, { delivery: pick,
+  const text = size ? regularOrderText(store, { delivery: pick, location: delivering ? location : null,
     name: cake.name, flavour: cake.flavour, size, qty, message,
     mode: store.delivery_available ? mode : "pickup", address, date, time, customer, cakeLink: link,
   }) : "";
@@ -145,7 +146,7 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
           <input className="input" value={message} maxLength={60} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. Happy Birthday Riya" />
         </label>
 
-        <DeliveryFields store={store} mode={mode} setMode={setMode} distance={distance} setDistance={setDistance} address={address} setAddress={setAddress} />
+        <DeliveryFields store={store} mode={mode} setMode={setMode} distance={distance} setDistance={setDistance} address={address} setAddress={setAddress} location={location} setLocation={setLocation} />
         <div className="grid-2 collapse">
           <label className="field"><span>{mode === "delivery" && store.delivery_available ? "Delivery date" : "Pickup date"}</span>
             <input className="input" type="date" value={date} min={todayISO()} onChange={(e) => setDate(e.target.value)} />
