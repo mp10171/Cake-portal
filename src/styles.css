@@ -696,3 +696,8 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 
 /* Camera capture button under photo dropzones */
 .camera-btn{width:100%;justify-content:center;margin-top:8px;min-height:48px}
+
+/* Main page: two big boxes (Regular cakes | Customize cake designs) */
+.folder-tile.custom { border: 2px solid var(--primary); }
+.folder-grid.home-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 720px; }
+.home-boxes .folder-name { font-size: 1.05rem; }
