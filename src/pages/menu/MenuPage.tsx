@@ -13,7 +13,7 @@ import SpecialOrder from "./SpecialOrder";
 import BasketSheet from "./BasketSheet";
 import AlbumBrowser from "./AlbumBrowser";
 import { RegularList, RegularSheet } from "./RegularCakes";
-import { childrenOf, pathLabel, subtreeIds } from "../../lib/tree";
+import { childrenOf, pathLabel, subtreeIds, inSection } from "../../lib/tree";
 import { basketTotal, loadBasket, saveBasket, type BasketItem } from "../../lib/basket";
 import { waLink } from "../../lib/whatsapp";
 import { usePhotoProtection, watermarkFor } from "../../lib/protect";
@@ -247,7 +247,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
                   <li key={c.id}>
                     <button className="fav-card" onClick={() => setOpen(c)} aria-label={album ? `${titleOf(c)}, minimum ${formatKg(c.min_weight_kg)} kg` : `${c.name}, ${formatINR(c.price_per_kg)} per kg`}>
                       {src ? <img src={src} alt="" width={320} height={320} loading="lazy" decoding="async" /> : <div className="ph-fallback"><CakeSlice size={32} /></div>}
-                      <span className="fav-body"><span className="fav-name">{titleOf(c)}</span><span className="fav-price">{album ? `Min ${formatKg(c.min_weight_kg)} kg` : `${formatINR(c.price_per_kg)}/kg`}</span></span>
+                      <span className="fav-body"><span className="fav-name">{titleOf(c)}</span><span className="fav-price">{album ? (inSection(categories, c.category_id) ? "Tap to ask" : `Min ${formatKg(c.min_weight_kg)} kg`) : `${formatINR(c.price_per_kg)}/kg`}</span></span>
                     </button>
                   </li>
                 );
@@ -282,7 +282,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
         {basket.length ? (
           <button className="btn primary lg float-main" onClick={() => setBasketOpen(true)}>
             <ShoppingBag size={20} />
-            <span>{basket.length} cake{basket.length > 1 ? "s" : ""}{album ? " selected" : ` · ≈ ${formatINR(total)}`}</span>
+            <span>{album ? `${basket.length} selected` : `${basket.length} cake${basket.length > 1 ? "s" : ""} · ≈ ${formatINR(total)}`}</span>
             <span className="float-cta">Review & send</span>
           </button>
         ) : (
@@ -295,7 +295,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
       {notice && <div className="toast-wrap" role="status" style={{ bottom: 96 }}><div className="toast">{notice}</div></div>}
 
       {open && open.is_regular && <RegularSheet store={store} cake={open} onClose={() => setOpen(null)} />}
-      {open && !open.is_regular && <CakeSheet store={store} cake={open} album={album} title={titleOf(open)} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
+      {open && !open.is_regular && <CakeSheet store={store} cake={open} album={album} item={album && inSection(categories, open.category_id)} title={titleOf(open)} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
       {basketOpen && <BasketSheet store={store} album={album} items={basket} onChange={setBasket} onClose={() => setBasketOpen(false)} onSent={() => { setBasket([]); setBasketOpen(false); setNotice("Inquiry opened in WhatsApp — list cleared"); }} />}
     </>
   );

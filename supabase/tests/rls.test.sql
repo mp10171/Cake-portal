@@ -26,7 +26,7 @@ do $$
 declare n int; j jsonb;
 begin
   -- template seeding
-  select count(*) into n from public.categories where store_id = '10000000-0000-0000-0000-00000000000a';
+  select count(*) into n from public.categories where store_id = '10000000-0000-0000-0000-00000000000a' and kind = 'cake';
   assert n = 5, 'template should create 5 categories, got ' || n;
   select count(*) into n from public.cakes where store_id = '10000000-0000-0000-0000-00000000000a';
   assert n = 7, 'template should create 7 sample cakes, got ' || n;
@@ -235,8 +235,10 @@ begin
   assert not (public.get_public_menu('test-a') ->> 'available')::boolean, 'suspended menu unavailable';
 
   insert into public.stores (slug, name, owner_email) values ('test-new', 'New', 'new@test.local');
-  select count(*) into n from public.categories c join public.stores st on st.id = c.store_id where st.slug = 'test-new';
+  select count(*) into n from public.categories c join public.stores st on st.id = c.store_id where st.slug = 'test-new' and c.kind = 'cake';
   assert n = 5, 'super admin created store gets template';
+  select count(*) into n from public.categories c join public.stores st on st.id = c.store_id where st.slug = 'test-new' and c.kind = 'section';
+  assert n = 3, 'new store gets Chocolates / Decorations / Gift Hampers';
 end $$;
 reset role;
 
@@ -361,6 +363,22 @@ begin
   begin
     update public.stores set delivery_rates = '[{"km":6,"price":100},{"km":3,"price":150}]' where slug = 'test-b';
     assert false, 'km must increase';
+  exception when check_violation then null; end;
+end $$;
+
+-- main page sections: every shop gets Chocolates / Decorations / Gift Hampers, exposed with kind
+do $$
+declare n int;
+begin
+  select count(*) into n from public.categories where store_id = '10000000-0000-0000-0000-00000000000b' and kind = 'section' and parent_id is null;
+  assert n = 3, 'three default sections, got ' || n;
+  assert exists (select 1 from jsonb_array_elements(public.get_public_menu('test-b') -> 'categories') e where e ->> 'kind' = 'section' and e ->> 'name' = 'Gift Hampers'), 'kind on public menu';
+  perform public.add_default_sections('10000000-0000-0000-0000-00000000000b');
+  select count(*) into n from public.categories where store_id = '10000000-0000-0000-0000-00000000000b' and kind = 'section';
+  assert n = 3, 'adding defaults again does not duplicate';
+  begin
+    update public.categories set kind = 'other' where store_id = '10000000-0000-0000-0000-00000000000b';
+    assert false, 'bad kind rejected';
   exception when check_violation then null; end;
 end $$;
 

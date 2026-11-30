@@ -7,14 +7,16 @@ import { clampWeight, estimateTotal, formatINR, formatKg, todayISO } from "../..
 import { logInquiry, logView } from "../../lib/publicApi";
 import type { PublicCake, PublicStore } from "../../lib/types";
 import type { BasketItem } from "../../lib/basket";
-import { albumInquiryText, cakeInquiryText, waLink } from "../../lib/whatsapp";
+import { albumInquiryText, cakeInquiryText, itemInquiryText, waLink } from "../../lib/whatsapp";
 
-export default function CakeSheet({ store, cake, onClose, onAdd, album = false, title }: {
+export default function CakeSheet({ store, cake, onClose, onAdd, album = false, title, item = false }: {
   store: PublicStore; cake: PublicCake; onClose: () => void; onAdd: (item: BasketItem) => void; album?: boolean; title?: string;
+  /** Item from a main-page section (chocolates, hampers…): quantity instead of kg, no message on cake. */
+  item?: boolean;
 }) {
   const heading = title ?? cake.name;
   const min = Number(cake.min_weight_kg) || 0.5;
-  const [kg, setKg] = useState(min);
+  const [kg, setKg] = useState(item ? 1 : min);
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
   const [date, setDate] = useState("");
@@ -28,7 +30,9 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
 
   const total = estimateTotal(cake.price_per_kg, kg);
   // The link shows the cake photo as a preview inside the shop's WhatsApp chat
-  const text = album
+  const text = item
+    ? itemInquiryText(store, { title: heading }, { qty: kg, neededOn: date, name, link })
+    : album
     ? albumInquiryText(store, { title: heading, minKg: min }, { kg, message, neededOn: date, name, cakeLink: link })
     : cakeInquiryText(store, cake, { kg, message, neededOn: date, name, cakeLink: link });
   const href = store.whatsapp ? waLink(store.whatsapp, text) : undefined;
@@ -50,7 +54,8 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
   const add = () => onAdd({
     key: `${cake.id}-${Date.now()}`, cakeId: cake.id, name: cake.name, flavour: cake.flavour,
     pricePerKg: album ? 0 : cake.price_per_kg, kg, message,
-    ...(album ? { title: heading, minKg: min } : {}),
+    ...(album ? { title: heading, minKg: item ? undefined : min } : {}),
+    ...(item ? { unit: "qty" as const, message: "" } : {}),
   });
 
   const footer = (
@@ -94,13 +99,25 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
             <div className="row wrap">
               <CakeBadge badge={cake.badge} />
               {!album && cake.flavour && <span className="tag neutral">{cake.flavour}</span>}
-              <span className="tag neutral">Min {formatKg(min)} kg</span>
+              {!item && <span className="tag neutral">Min {formatKg(min)} kg</span>}
             </div>
           </div>
-          <button className="btn icon-btn" onClick={share} aria-label="Share this cake">{shared ? <Check size={20} /> : <Share2 size={20} />}</button>
+          <button className="btn icon-btn" onClick={share} aria-label="Share">{shared ? <Check size={20} /> : <Share2 size={20} />}</button>
         </div>
         {!album && cake.description && <p className="muted" style={{ whiteSpace: "pre-line" }}>{cake.description}</p>}
 
+        {item ? (
+          <div className="price-panel">
+            <div className="stack tight">
+              <span className="label" id="qlabel">Quantity</span>
+              <div className="stepper" role="group" aria-labelledby="qlabel">
+                <button type="button" aria-label="Less" disabled={kg <= 1} onClick={() => setKg((q) => Math.max(1, q - 1))}><Minus size={20} /></button>
+                <output aria-live="polite">{kg}</output>
+                <button type="button" aria-label="More" disabled={kg >= 50} onClick={() => setKg((q) => Math.min(50, q + 1))}><Plus size={20} /></button>
+              </div>
+            </div>
+          </div>
+        ) : (
         <div className="price-panel">
           <div className="stack tight">
             <span className="label" id="wlabel">{album ? `Weight (minimum ${formatKg(min)} kg)` : `Weight · ${formatINR(cake.price_per_kg)}/kg`}</span>
@@ -117,10 +134,13 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
             </div>
           )}
         </div>
+        )}
 
+        {!item && (
         <label className="field"><span>Message on cake</span>
           <input className="input" value={message} maxLength={60} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. Happy Birthday Riya" />
         </label>
+        )}
         <div className="grid-2 collapse">
           <label className="field"><span>Your name</span>
             <input className="input" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
@@ -130,7 +150,7 @@ export default function CakeSheet({ store, cake, onClose, onAdd, album = false, 
           </label>
         </div>
         {store.order_note && <p className="small muted">{store.order_note}</p>}
-        <p className="xs muted">The cake photo goes with your WhatsApp message. Ordering more than one cake? Tap <strong>Add to list</strong>. {album ? "The shop will tell you the price on WhatsApp." : "Final price is confirmed by the shop on WhatsApp."}</p>
+        <p className="xs muted">The {item ? "" : "cake "}photo goes with your WhatsApp message. Ordering more than one {item ? "thing" : "cake"}? Tap <strong>Add to list</strong>. {album ? "The shop will tell you the price on WhatsApp." : "Final price is confirmed by the shop on WhatsApp."}</p>
       </div>
     </Sheet>
   );

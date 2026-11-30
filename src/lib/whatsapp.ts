@@ -46,6 +46,22 @@ export function albumInquiryText(
   ].join("\n");
 }
 
+/** Inquiry for a non-cake item from a main-page section (chocolates, decorations, gift hampers…). */
+export function itemInquiryText(
+  store: StoreLike,
+  item: { title: string },
+  opts: { qty: number; neededOn?: string; name?: string; link?: string },
+): string {
+  return [
+    `*Inquiry – ${storeTitle(store)}*`,
+    `Item: ${item.title}`,
+    `Quantity: ${opts.qty}`,
+    `Needed on: ${opts.neededOn ? formatDate(opts.neededOn) : "-"}`,
+    `Name: ${opts.name?.trim() || "-"}`,
+    ...(opts.link ? [`Photo: ${opts.link}`] : []),
+  ].join("\n");
+}
+
 export interface OrderDetails {
   mode?: "pickup" | "delivery"; // omitted when the shop does not offer delivery
   address?: string;
@@ -68,7 +84,7 @@ export function basketInquiryText(store: StoreLike, items: BasketItem[], d: Orde
       lines.push(`   ${formatKg(i.kg)} kg × ${formatINR(i.pricePerKg)}/kg ≈ ${formatINR(sub)}`);
     } else {
       lines.push(`*${n + 1}) ${i.title ?? i.name}*`);
-      lines.push(`   ${formatKg(i.kg)} kg${i.minKg ? ` (min ${formatKg(i.minKg)} kg)` : ""}`);
+      lines.push(i.unit === "qty" ? `   Quantity: ${i.kg}` : `   ${formatKg(i.kg)} kg${i.minKg ? ` (min ${formatKg(i.minKg)} kg)` : ""}`);
     }
     if (i.message.trim()) lines.push(`   Message on cake: ${i.message.trim()}`);
     lines.push(`   Photo: ${linkFor(i.cakeId)}`);

@@ -100,7 +100,8 @@ svg.lucide { flex-shrink: 0; }
 .row.wrap { flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
 .spacer { flex: 1; }
-.stack { display: grid; gap: 16px; }
+.stack { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.stack > * { min-width: 0; }
 .stack.tight { gap: 8px; }
 .stack.loose { gap: 24px; }
 .center { text-align: center; }
@@ -174,7 +175,8 @@ textarea.input { min-height: 96px; resize: vertical; }
 .switch input:checked + span::after { transform: translateX(20px); }
 .switch input:focus-visible + span { outline: 3px solid var(--primary); outline-offset: 2px; }
 
-.seg { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+.seg { display: flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.seg::-webkit-scrollbar { display: none; }
 .seg button { flex: 1 1 auto; min-height: 40px; border: 0; background: transparent; font-weight: 700; font-size: 15px; cursor: pointer; padding: 0 12px; border-radius: 999px; white-space: nowrap; color: var(--text-2); transition: background 0.15s, color 0.15s; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -699,13 +701,14 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 
 /* Main page: two big boxes (Regular cakes | Customize cake designs) */
 .folder-tile.custom { border: 2px solid var(--primary); }
-.folder-grid.home-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 720px; }
+.folder-grid.home-boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 680px) { .folder-grid.home-boxes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .home-boxes .folder-name { font-size: 1.05rem; }
 .rate-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .rate-from { min-width: 2.2em; text-align: right; font-weight: 700; }
 
 /* Special cake order: full-width bar under the two main boxes */
-.special-bar { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 720px; margin-top: 14px; padding: 14px 16px; border: 2px dashed var(--primary); border-radius: var(--r-lg); background: linear-gradient(120deg, var(--primary-soft), var(--surface)); color: var(--text); text-align: left; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform 0.2s var(--ease); }
+.special-bar { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 14px; padding: 14px 16px; border: 2px dashed var(--primary); border-radius: var(--r-lg); background: linear-gradient(120deg, var(--primary-soft), var(--surface)); color: var(--text); text-align: left; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform 0.2s var(--ease); }
 .special-bar:hover { transform: translateY(-2px); }
 .special-bar:active { transform: scale(0.98); }
 .special-bar strong { font-size: 1.05rem; }
@@ -713,3 +716,13 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 .special-bar > svg { color: var(--primary); flex-shrink: 0; }
 .special-bar-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--surface); color: var(--primary); flex-shrink: 0; }
 .protect .special-bar { -webkit-user-select: none; user-select: none; }
+.folder-tile.cakes { border: 2px solid var(--primary); }
+
+/* ---------- Mobile scrolling & layout safety (Android + iPhone) ---------- */
+html, body { overflow-x: clip; }            /* never let one wide element make the page zoom/scroll sideways */
+@media (hover: none) { body { background-attachment: scroll; } } /* fixed backgrounds make phone scrolling janky */
+.app > div, .app-main, .app-main .container { min-width: 0; }
+.chips, .gallery, .fav-row, .trust-row, .table-wrap, .seg { touch-action: pan-x pan-y; }
+.folder-tile, .album-tile, .regular-card, .special-bar, .fav-card, .cake-card { touch-action: manipulation; }
+.folder-emoji { position: absolute; top: 8px; left: 8px; z-index: 3; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-sm); font-size: 22px; line-height: 1; }
+.home-boxes .folder-name { font-size: 1rem; }

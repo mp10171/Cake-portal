@@ -49,19 +49,27 @@ export default function BasketSheet({ store, items, onChange, onClose, onSent, a
               <div className="row" style={{ alignItems: "flex-start" }}>
                 <div className="li-main">
                   <span className="li-title">{i.title ?? i.name}</span>
-                  <span className="xs muted">{album ? (i.minKg ? `Minimum ${formatKg(i.minKg)} kg` : "") : `${i.flavour ? `${i.flavour} · ` : ""}${formatINR(i.pricePerKg)}/kg`}</span>
+                  <span className="xs muted">{album ? (i.unit === "qty" ? "" : i.minKg ? `Minimum ${formatKg(i.minKg)} kg` : "") : `${i.flavour ? `${i.flavour} · ` : ""}${formatINR(i.pricePerKg)}/kg`}</span>
                 </div>
                 <button className="btn icon-btn ghost danger" onClick={() => remove(i.key)} aria-label={`Remove ${i.name}`}><Trash2 size={18} /></button>
               </div>
               <div className="row between wrap">
+                {i.unit === "qty" ? (
+                  <div className="stepper" role="group" aria-label={`Quantity for ${i.title ?? i.name}`}>
+                    <button type="button" aria-label="Less" disabled={i.kg <= 1} onClick={() => update(i.key, { kg: Math.max(1, i.kg - 1) })}><Minus size={18} /></button>
+                    <output>Qty {i.kg}</output>
+                    <button type="button" aria-label="More" disabled={i.kg >= 50} onClick={() => update(i.key, { kg: Math.min(50, i.kg + 1) })}><Plus size={18} /></button>
+                  </div>
+                ) : (
                 <div className="stepper" role="group" aria-label={`Weight for ${i.name}`}>
                   <button type="button" aria-label="Less" disabled={i.kg <= (i.minKg ?? 0.5)} onClick={() => update(i.key, { kg: clampWeight(i.kg - 0.5, i.minKg ?? 0.5) })}><Minus size={18} /></button>
                   <output>{formatKg(i.kg)} kg</output>
                   <button type="button" aria-label="More" onClick={() => update(i.key, { kg: clampWeight(i.kg + 0.5, i.minKg ?? 0.5) })}><Plus size={18} /></button>
                 </div>
+                )}
                 {!album && <strong>≈ {formatINR(estimateTotal(i.pricePerKg, i.kg))}</strong>}
               </div>
-              <input className="input" placeholder="Message on cake (optional)" maxLength={60} value={i.message} onChange={(e) => update(i.key, { message: e.target.value })} aria-label={`Message on ${i.name}`} />
+              {i.unit !== "qty" && <input className="input" placeholder="Message on cake (optional)" maxLength={60} value={i.message} onChange={(e) => update(i.key, { message: e.target.value })} aria-label={`Message on ${i.name}`} />}
             </li>
           ))}
         </ul>

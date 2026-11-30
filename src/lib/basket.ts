@@ -10,6 +10,8 @@ export interface BasketItem {
   /** Album mode: "Birthday · B-12" shown instead of a cake name; prices are not used */
   title?: string;
   minKg?: number;
+  /** Main-page section item (chocolates, hampers…): `kg` holds the quantity. */
+  unit?: "qty";
 }
 
 const KEY = (slug: string) => `basket:${slug}`;

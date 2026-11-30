@@ -1,5 +1,18 @@
 /** Folder tree helpers for nested categories (max 4 levels). */
-export interface FolderLike { id: string; name: string; parent_id?: string | null; sort_order?: number }
+export interface FolderLike { id: string; name: string; parent_id?: string | null; sort_order?: number; kind?: FolderKind }
+/** Top-level folders: "cake" = inside Cakes › Customize cakes, "section" = on the main page (Chocolates, Gift Hampers…). */
+export type FolderKind = "cake" | "section";
+
+/** Case-insensitive A→Z compare, numbers in natural order ("2 kg" before "10 kg"). */
+export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true });
+export const isAZ = (list: { name: string }[]) => list.every((x, i) => i === 0 || byName(list[i - 1], x) <= 0);
+
+/** The top-level folder above (or equal to) this one. */
+export function rootOf<T extends FolderLike>(all: T[], id: string | null): T | undefined {
+  return pathOf(all, id)[0];
+}
+/** Photos in a main-page section are items (chocolates, hampers…) ordered by quantity, not cakes by kg. */
+export const inSection = (all: FolderLike[], id: string | null) => rootOf(all, id)?.kind === "section";
 
 export const MAX_DEPTH = 4;
 
