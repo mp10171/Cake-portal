@@ -1,6 +1,6 @@
 import { deliveryLine, locationLine, type CustomerLocation, type DeliveryPick } from "./delivery";
 import { formatDate, formatINR, formatKg, estimateTotal } from "./format";
-import type { BasketItem } from "./basket";
+import { allPriced, basketTotal, linePrice, type BasketItem } from "./basket";
 
 interface StoreLike { name: string; branch?: string | null; whatsapp?: string | null }
 interface CakeLike { name: string; flavour?: string | null; price_per_kg: number }
@@ -72,30 +72,37 @@ export interface OrderDetails {
   name?: string;
 }
 
-/** One WhatsApp message for several cakes (inquiry basket). */
+/** One WhatsApp message for several products (inquiry list): cakes by kg, regular cakes by size, items by quantity. */
 export function basketInquiryText(store: StoreLike, items: BasketItem[], d: OrderDetails, linkFor: (cakeId: string) => string, opts: { prices?: boolean } = {}): string {
   const prices = opts.prices !== false;
-  const lines = [`*Cake inquiry – ${storeTitle(store)}*`, ""];
-  let total = 0;
+  const lines = [`*Order inquiry – ${storeTitle(store)}*`, `${items.length} product${items.length === 1 ? "" : "s"}`, ""];
   items.forEach((i, n) => {
-    const sub = estimateTotal(i.pricePerKg, i.kg);
-    total += sub;
-    if (prices) {
+    if (i.unit === "size") {
+      const sub = linePrice(i)!;
       lines.push(`*${n + 1}) ${i.name}*${i.flavour ? ` (${i.flavour})` : ""}`);
-      lines.push(`   ${formatKg(i.kg)} kg × ${formatINR(i.pricePerKg)}/kg ≈ ${formatINR(sub)}`);
+      lines.push(`   ${i.sizeLabel} – ${formatINR(i.unitPrice ?? 0)} × ${i.kg} = ${formatINR(sub)}`);
+    } else if (i.unit === "qty") {
+      lines.push(`*${n + 1}) ${i.title ?? i.name}*`);
+      lines.push(`   Quantity: ${i.kg}`);
+    } else if (prices && i.pricePerKg > 0) {
+      lines.push(`*${n + 1}) ${i.name}*${i.flavour ? ` (${i.flavour})` : ""}`);
+      lines.push(`   ${formatKg(i.kg)} kg × ${formatINR(i.pricePerKg)}/kg ≈ ${formatINR(estimateTotal(i.pricePerKg, i.kg))}`);
     } else {
       lines.push(`*${n + 1}) ${i.title ?? i.name}*`);
-      lines.push(i.unit === "qty" ? `   Quantity: ${i.kg}` : `   ${formatKg(i.kg)} kg${i.minKg ? ` (min ${formatKg(i.minKg)} kg)` : ""}`);
+      lines.push(`   ${formatKg(i.kg)} kg${i.minKg ? ` (min ${formatKg(i.minKg)} kg)` : ""}`);
     }
     if (i.message.trim()) lines.push(`   Message on cake: ${i.message.trim()}`);
     lines.push(`   Photo: ${linkFor(i.cakeId)}`);
   });
   lines.push("");
-  if (prices) lines.push(`*Approx total: ${formatINR(total)}*`);
+  const total = basketTotal(items);
+  const priced = items.some((i) => linePrice(i) != null);
+  const full = allPriced(items);
+  if (priced) lines.push(full ? `*Approx total: ${formatINR(total)}*` : `*Total of priced items: ${formatINR(total)}* (please tell the price of the others)`);
   if (d.mode === "delivery") {
     lines.push(d.delivery ? deliveryLine(d.delivery, d.address) : `Delivery${d.address?.trim() ? `: ${d.address.trim()}` : ""}`);
     lines.push(...locationLine(d.location));
-    if (prices && d.delivery?.charge != null) lines.push(`*Total with delivery: ${formatINR(total + d.delivery.charge)}*`);
+    if (priced && full && d.delivery?.charge != null) lines.push(`*Total with delivery: ${formatINR(total + d.delivery.charge)}*`);
   } else if (d.mode) lines.push("Pickup from shop");
   lines.push(`Needed on: ${[d.neededOn ? formatDate(d.neededOn) : "", d.time ?? ""].filter(Boolean).join(", ") || "-"}`);
   lines.push(`Name: ${d.name?.trim() || "-"}`);

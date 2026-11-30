@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CakeSlice, ChevronRight, Folder, Gift, Home, Star, Wand2 } from "lucide-react";
 import SpecialOrder from "./SpecialOrder";
+import PickButton from "./PickButton";
 import { RegularList } from "./RegularCakes";
 import { mediaUrl } from "../../config";
 import { formatKg } from "../../lib/format";
@@ -19,9 +20,11 @@ export const CAKES = "__cakes";
  * Folder-style cake album for customers: Welcome → type of cake → sub-type → photos.
  * Each folder level is a browser-history entry, so the phone's back button goes up one level.
  */
-export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, titleOf }: {
+export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, titleOf, picked, onToggle }: {
   store: PublicStore; folders: FolderLike[]; cakes: PublicCake[]; regular: PublicCake[];
   onOpen: (c: PublicCake) => void; titleOf: (c: PublicCake) => string;
+  /** Multi-select: ids already in the order list, and the ➕/✓ toggle. */
+  picked?: Set<string>; onToggle?: (c: PublicCake) => void;
 }) {
   const [folder, setFolder] = useState<string | null>(() => (history.state?.albumFolder as string | undefined) ?? null);
 
@@ -129,7 +132,7 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
       )}
 
       {folder === SPECIAL && <SpecialOrder store={store} />}
-      {folder === REGULAR && (regular.length ? <RegularList cakes={regular} onOpen={onOpen} />
+      {folder === REGULAR && (regular.length ? <RegularList cakes={regular} onOpen={onOpen} picked={picked} onToggle={onToggle} />
         : <EmptyState icon={<CakeSlice size={30} />} title="Regular cakes coming soon" text="Please look at “Customize cakes”, or chat with us on WhatsApp." />)}
 
       {(subfolders.length > 0 || (folder === CUSTOM && best.length > 0)) && (
@@ -149,7 +152,10 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
           {subfolders.length > 0 && <h3 className="h3" style={{ margin: "20px 0 10px" }}>{here ? `More ${here}` : "More designs"}</h3>}
           <ul className="album-grid" style={{ marginTop: subfolders.length ? 0 : 12 }}>
             {photos.map((c, i) => (
-              <li key={c.id}><AlbumTile cake={c} title={titleOf(c)} item={isItem(c)} eager={i < 6} onOpen={() => onOpen(c)} /></li>
+              <li key={c.id} className="pick-wrap">
+                {onToggle && <PickButton picked={!!picked?.has(c.id)} label={titleOf(c)} onToggle={() => onToggle(c)} />}
+                <AlbumTile cake={c} title={titleOf(c)} item={isItem(c)} eager={i < 6} onOpen={() => onOpen(c)} />
+              </li>
             ))}
           </ul>
         </>

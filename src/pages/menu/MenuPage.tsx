@@ -14,7 +14,8 @@ import BasketSheet from "./BasketSheet";
 import AlbumBrowser from "./AlbumBrowser";
 import { RegularList, RegularSheet } from "./RegularCakes";
 import { childrenOf, pathLabel, subtreeIds, inSection } from "../../lib/tree";
-import { basketTotal, loadBasket, saveBasket, type BasketItem } from "../../lib/basket";
+import { allPriced, basketTotal, loadBasket, saveBasket, type BasketItem } from "../../lib/basket";
+import { sortSizes } from "../../lib/regular";
 import { waLink } from "../../lib/whatsapp";
 import { usePhotoProtection, watermarkFor } from "../../lib/protect";
 
@@ -162,6 +163,20 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   useEffect(() => { saveBasket(store.slug, basket); }, [store.slug, basket]);
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 2500); return () => clearTimeout(t); }, [notice]);
   const addToBasket = (item: BasketItem) => { setBasket((b) => [...b, item]); setNotice(`Added “${item.title ?? item.name}” to your list`); };
+  const picked = useMemo(() => new Set(basket.map((b) => b.cakeId)), [basket]);
+  /** ➕ on a tile: add with sensible defaults (smallest size / minimum kg / quantity 1); ✓ again removes it. */
+  const togglePick = (c: PublicCake) => {
+    if (picked.has(c.id)) { setBasket((b) => b.filter((x) => x.cakeId !== c.id)); setNotice("Removed from your list"); return; }
+    const base = { key: `${c.id}-${Date.now()}`, cakeId: c.id, name: c.name, flavour: c.flavour ?? null, message: "" };
+    if (c.is_regular) {
+      const s = sortSizes(c.sizes ?? [])[0];
+      if (!s) return setOpen(c);
+      return addToBasket({ ...base, pricePerKg: 0, kg: 1, unit: "size", sizeLabel: s.label, unitPrice: s.price });
+    }
+    if (album && inSection(categories, c.category_id)) return addToBasket({ ...base, title: titleOf(c), pricePerKg: 0, kg: 1, unit: "qty" });
+    const min = Number(c.min_weight_kg) || 0.5;
+    addToBasket({ ...base, pricePerKg: album ? 0 : c.price_per_kg, kg: min, ...(album ? { title: titleOf(c), minKg: min } : {}) });
+  };
   const [cat, setCat] = useState<string>("all");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("featured");
@@ -216,7 +231,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
 
       <main className="container">
         {!album && cat === "special" && <div style={{ marginTop: 16 }}><SpecialOrder store={store} /></div>}
-        {!album && cat === "regular" && <RegularList cakes={regularCakes} onOpen={setOpen} />}
+        {!album && cat === "regular" && <RegularList cakes={regularCakes} onOpen={setOpen} picked={picked} onToggle={togglePick} />}
 
         {!album && cat !== "special" && cat !== "regular" && (
           <div className="filters">
@@ -265,7 +280,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
               action={filtered ? <button className="btn" onClick={reset}>Clear filters</button> : undefined} />
           )
         ) : album ? (
-          <AlbumBrowser store={store} folders={categories} cakes={list} regular={regularCakes} onOpen={setOpen} titleOf={titleOf} />
+          <AlbumBrowser store={store} folders={categories} cakes={list} regular={regularCakes} onOpen={setOpen} titleOf={titleOf} picked={picked} onToggle={togglePick} />
         ) : (
           <ul className="cake-grid">
             {list.map((c, i) => (
@@ -282,7 +297,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
         {basket.length ? (
           <button className="btn primary lg float-main" onClick={() => setBasketOpen(true)}>
             <ShoppingBag size={20} />
-            <span>{album ? `${basket.length} selected` : `${basket.length} cake${basket.length > 1 ? "s" : ""} · ≈ ${formatINR(total)}`}</span>
+            <span>{basket.length} selected{allPriced(basket) ? ` · ${formatINR(total)}` : ""}</span>
             <span className="float-cta">Review & send</span>
           </button>
         ) : (
@@ -294,7 +309,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
       </div>
       {notice && <div className="toast-wrap" role="status" style={{ bottom: 96 }}><div className="toast">{notice}</div></div>}
 
-      {open && open.is_regular && <RegularSheet store={store} cake={open} onClose={() => setOpen(null)} />}
+      {open && open.is_regular && <RegularSheet store={store} cake={open} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
       {open && !open.is_regular && <CakeSheet store={store} cake={open} album={album} item={album && inSection(categories, open.category_id)} title={titleOf(open)} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
       {basketOpen && <BasketSheet store={store} album={album} items={basket} onChange={setBasket} onClose={() => setBasketOpen(false)} onSent={() => { setBasket([]); setBasketOpen(false); setNotice("Inquiry opened in WhatsApp — list cleared"); }} />}
     </>

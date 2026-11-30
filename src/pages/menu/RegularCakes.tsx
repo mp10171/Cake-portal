@@ -1,7 +1,9 @@
+import type { BasketItem } from "../../lib/basket";
+import PickButton from "./PickButton";
 import DeliveryFields from "./DeliveryFields";
 import { pickDelivery, type CustomerLocation } from "../../lib/delivery";
 import { useEffect, useRef, useState } from "react";
-import { CakeSlice, Check, MessageCircle, Minus, Phone, Plus, Share2 } from "lucide-react";
+import { CakeSlice, Check, MessageCircle, Minus, Phone, Plus, Share2, ShoppingBag } from "lucide-react";
 import Sheet from "../../components/Sheet";
 import EmptyState from "../../components/EmptyState";
 import { cakeUrl, mediaUrl } from "../../config";
@@ -14,18 +16,19 @@ import { waLink } from "../../lib/whatsapp";
 const TIMES = ["Morning (10–12)", "Afternoon (12–4)", "Evening (4–8)", "Night (8–10)"];
 
 /** Everyday cakes kept in the shop: photo, name, flavour and size/price options. No categories. */
-export function RegularList({ cakes, onOpen }: { cakes: PublicCake[]; onOpen: (c: PublicCake) => void }) {
+export function RegularList({ cakes, onOpen, picked, onToggle }: { cakes: PublicCake[]; onOpen: (c: PublicCake) => void; picked?: Set<string>; onToggle?: (c: PublicCake) => void }) {
   if (!cakes.length) return <EmptyState icon={<CakeSlice size={30} />} title="No regular cakes yet" text="Please check again soon." />;
   return (
     <section aria-label="Regular cakes" className="stack" style={{ marginTop: 12 }}>
-      <p className="muted small">Ready-to-order cakes we keep every day. Choose size, then order on WhatsApp for pickup.</p>
+      <p className="muted small">Ready-to-order cakes we keep every day. Tap a cake to choose size, or ➕ to add it to your list and order many together.</p>
       <ul className="regular-list">
         {cakes.map((c, i) => {
           const sizes = sortSizes(c.sizes ?? []);
           const ph = c.photos[0];
           const src = mediaUrl(ph?.thumb ?? ph?.path);
           return (
-            <li key={c.id}>
+            <li key={c.id} className="pick-wrap">
+              {onToggle && <PickButton picked={!!picked?.has(c.id)} label={c.name} onToggle={() => onToggle(c)} />}
               <button className="regular-card" onClick={() => onOpen(c)} aria-label={`${c.name}, from ${formatINR(priceRange(sizes).min)}`}>
                 <span className="regular-photo cake-photo">
                   {src ? <img src={src} alt="" width={240} height={240} loading={i < 4 ? "eager" : "lazy"} decoding="async" /> : <span className="ph-fallback"><CakeSlice size={32} /></span>}
@@ -47,7 +50,7 @@ export function RegularList({ cakes, onOpen }: { cakes: PublicCake[]; onOpen: (c
   );
 }
 
-export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cake: PublicCake; onClose: () => void }) {
+export function RegularSheet({ store, cake, onClose, onAdd }: { store: PublicStore; cake: PublicCake; onClose: () => void; onAdd?: (item: BasketItem) => void }) {
   const sizes = sortSizes(cake.sizes ?? []);
   const [size, setSize] = useState<CakeSize | null>(sizes[0] ?? null);
   const [qty, setQty] = useState(1);
@@ -87,10 +90,18 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
   return (
     <Sheet onClose={onClose} label={cake.name}
       footer={href ? (
-        <a className="btn wa lg block" href={href} target="_blank" rel="noopener noreferrer"
-           onClick={() => logInquiry(store.id, "cake", { cakeId: cake.id, total: grand, neededOn: date })}>
-          <MessageCircle size={22} />Order on WhatsApp{size ? ` · ${formatINR(grand)}` : ""}
-        </a>
+        <div className="grid-2" style={{ gridTemplateColumns: onAdd ? "auto 1fr" : "1fr" }}>
+          {onAdd && size && (
+            <button className="btn lg" aria-label="Add to order list" onClick={() => onAdd({
+              key: `${cake.id}-${Date.now()}`, cakeId: cake.id, name: cake.name, flavour: cake.flavour ?? null,
+              pricePerKg: 0, kg: qty, message, unit: "size", sizeLabel: size.label, unitPrice: size.price,
+            })}><ShoppingBag size={20} /><span className="hide-xs">Add to list</span></button>
+          )}
+          <a className="btn wa lg block" href={href} target="_blank" rel="noopener noreferrer"
+             onClick={() => logInquiry(store.id, "cake", { cakeId: cake.id, total: grand, neededOn: date })}>
+            <MessageCircle size={22} />Order{size ? ` · ${formatINR(grand)}` : " on WhatsApp"}
+          </a>
+        </div>
       ) : store.phone ? (
         <a className="btn primary lg block" href={`tel:${store.phone.replace(/[^\d+]/g, "")}`}><Phone size={20} />Call to order</a>
       ) : null}>
@@ -161,7 +172,7 @@ export function RegularSheet({ store, cake, onClose }: { store: PublicStore; cak
         <label className="field"><span>Your name</span>
           <input className="input" value={customer} maxLength={50} onChange={(e) => setCustomer(e.target.value)} autoComplete="name" />
         </label>
-        <p className="xs muted">The shop confirms your order on WhatsApp.</p>
+        <p className="xs muted">The shop confirms your order on WhatsApp. Ordering more products? Tap <strong>Add to list</strong> and send everything in one message.</p>
       </div>
     </Sheet>
   );

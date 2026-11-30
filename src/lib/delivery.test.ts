@@ -32,3 +32,26 @@ describe("delivery location", () => {
     expect(pickup).not.toContain("📍");
   });
 });
+
+import { basketInquiryText } from "./whatsapp";
+import type { BasketItem } from "./basket";
+
+describe("multi-product order", () => {
+  const items: BasketItem[] = [
+    { key: "1", cakeId: "r1", name: "Chocolate Truffle", flavour: "Chocolate", pricePerKg: 0, kg: 2, message: "Happy Birthday", unit: "size", sizeLabel: "1 kg", unitPrice: 480 },
+    { key: "2", cakeId: "r2", name: "Black Forest", flavour: null, pricePerKg: 0, kg: 1, message: "", unit: "size", sizeLabel: "500 g", unitPrice: 240 },
+  ];
+  it("lists every product with one total and delivery", () => {
+    const t = basketInquiryText({ name: "Shop" }, items, { mode: "delivery", address: "A-1", delivery: { label: "0–3 km", charge: 100 } }, (id) => `https://x/c/${id}`, { prices: false });
+    expect(t).toContain("2 products");
+    expect(t).toContain("1 kg – ₹480 × 2 = ₹960");
+    expect(t).toContain("*Approx total: ₹1,200*");
+    expect(t).toContain("*Total with delivery: ₹1,300*");
+  });
+  it("mixed with unpriced items asks the shop for the rest", () => {
+    const mixed: BasketItem[] = [...items, { key: "3", cakeId: "c1", name: "x", title: "Chocolates · C-1", flavour: null, pricePerKg: 0, kg: 3, message: "", unit: "qty" }];
+    const t = basketInquiryText({ name: "Shop" }, mixed, { mode: "pickup" }, (id) => `https://x/c/${id}`, { prices: false });
+    expect(t).toContain("Quantity: 3");
+    expect(t).toContain("Total of priced items: ₹1,200");
+  });
+});
