@@ -670,3 +670,26 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 .folder-count svg { vertical-align: -2px; margin-right: 4px; }
 .special-cover { position: relative; }
 .special-inner { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 6px; padding: 12px; text-align: center; }
+
+/* ---------- Regular cakes ---------- */
+.regular-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+@media (min-width: 760px) { .regular-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.regular-list > li { display: flex; }
+.regular-card { flex: 1; display: flex; gap: 12px; align-items: stretch; padding: 10px; text-align: left; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--shadow-sm); cursor: pointer; transition: transform 0.15s var(--ease); }
+.regular-card:active { transform: scale(0.98); }
+.regular-photo { flex: 0 0 112px; width: 112px; height: 112px; aspect-ratio: 1 / 1; border-radius: 14px; background: var(--surface-2); }
+.regular-body { flex: 1; min-width: 0; display: grid; gap: 4px; align-content: start; }
+.regular-sizes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.size-chip { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.size-chip b { color: var(--primary); }
+.size-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.size-option { display: grid; gap: 2px; justify-items: center; min-height: 60px; padding: 8px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); cursor: pointer; }
+.size-option[aria-checked="true"] { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px var(--primary-soft); }
+.size-label { font-weight: 800; }
+.size-price { font-weight: 800; color: var(--primary); font-size: 15px; }
+.folder-tile.regular { border: 2px solid var(--green); }
+.regular-cover { position: relative; background: linear-gradient(140deg, var(--green-soft), var(--butter-soft)); color: var(--green); }
+.chip.regular { border-color: var(--green); }
+.chip.regular[aria-pressed="true"] { background: var(--green); color: #fff; }
+.size-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.bottom-nav button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }

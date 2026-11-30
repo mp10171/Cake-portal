@@ -38,15 +38,24 @@ export default {
 
     try {
       if (match.cakeId) {
-        type CakeRow = { name: string; code: string | null; flavour: string | null; price_per_kg: number; min_weight_kg: number; is_eggless: boolean;
+        type CakeRow = { name: string; code: string | null; is_regular: boolean; sizes: { label: string; price: number }[] | null; flavour: string | null; price_per_kg: number; min_weight_kg: number; is_eggless: boolean;
           cake_photos: { path: string; sort_order: number }[]; categories: { name: string } | null;
           stores: { name: string; branch: string | null; menu_mode: string } };
         const cake = await rest<CakeRow>(env,
-          `cakes?select=name,code,flavour,price_per_kg,min_weight_kg,is_eggless,cake_photos(path,sort_order),categories(name),stores!inner(name,branch,slug,menu_mode)` +
+          `cakes?select=name,code,is_regular,sizes,flavour,price_per_kg,min_weight_kg,is_eggless,cake_photos(path,sort_order),categories(name),stores!inner(name,branch,slug,menu_mode)` +
           `&id=eq.${match.cakeId}&stores.slug=eq.${match.slug}&limit=1`);
         if (cake) {
           const photo = [...(cake.cake_photos ?? [])].sort((a, b) => a.sort_order - b.sort_order)[0];
           const shop = cake.stores.branch ? `${cake.stores.name} (${cake.stores.branch})` : cake.stores.name;
+          if (cake.is_regular && cake.sizes?.length) {
+            const min = Math.min(...cake.sizes.map((x) => x.price));
+            return new Response(injectMeta(html, {
+              title: `${cake.name} – from ${formatRupees(min)} | ${shop}`,
+              description: [cake.flavour, cake.sizes.map((x) => x.label).join(" · "), "Order on WhatsApp for pickup"].filter(Boolean).join(" · "),
+              image: media(env, photo?.path),
+              url: url.toString(),
+            }), { status: 200, headers });
+          }
           const album = cake.stores.menu_mode === "album";
           const design = cake.code ? `${cake.categories?.name ?? "Cake"} · ${cake.code}` : cake.categories?.name ?? cake.name;
           return new Response(injectMeta(html, {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { CakeSlice, CreditCard, ExternalLink, LayoutDashboard, ListOrdered, LogOut, QrCode, Store as StoreIcon, AlertTriangle, Clock, ShieldCheck } from "lucide-react";
+import { Cake as CakeIcon, CakeSlice, CreditCard, ExternalLink, LayoutDashboard, ListOrdered, LogOut, QrCode, Store as StoreIcon, AlertTriangle, Clock, ShieldCheck } from "lucide-react";
 import Login from "../../components/Login";
 import Brand from "../../components/Brand";
 import EmptyState from "../../components/EmptyState";
@@ -12,15 +12,17 @@ import { formatShortDate } from "../../lib/format";
 import DashboardTab from "./DashboardTab";
 import CakesTab from "./CakesTab";
 import AlbumTab from "./AlbumTab";
+import RegularTab from "./RegularTab";
 import CategoriesTab from "./CategoriesTab";
 import ShopTab from "./ShopTab";
 import QrTab from "./QrTab";
 import BillingTab from "./BillingTab";
 
-export type Tab = "home" | "cakes" | "categories" | "shop" | "qr" | "billing";
+export type Tab = "home" | "cakes" | "regular" | "categories" | "shop" | "qr" | "billing";
 const TABS: { id: Tab; label: string; short: string; icon: typeof CakeSlice }[] = [
   { id: "home", label: "Dashboard", short: "Home", icon: LayoutDashboard },
   { id: "cakes", label: "Cakes", short: "Cakes", icon: CakeSlice },
+  { id: "regular", label: "Regular cakes", short: "Regular", icon: CakeIcon },
   { id: "categories", label: "Categories", short: "Categories", icon: ListOrdered },
   { id: "shop", label: "Shop details", short: "Shop", icon: StoreIcon },
   { id: "qr", label: "QR code", short: "QR", icon: QrCode },
@@ -93,6 +95,7 @@ function AdminShell({ identity }: { identity: string }) {
     try { localStorage.setItem("admin:store", id); } catch { /* ignore */ }
   };
   const props: StoreProps = { store, reloadStore: load, go };
+  const tabs = TABS.filter((t) => !(t.id === "categories" && store.menu_mode === "album"));
   const storeTitle = `${store.name}${store.branch ? ` – ${store.branch}` : ""}`;
 
   const switcher = stores.length > 1 ? (
@@ -110,7 +113,7 @@ function AdminShell({ identity }: { identity: string }) {
           {switcher ?? <div className="bold" style={{ lineHeight: 1.3 }}>{storeTitle}</div>}
         </div>
         <nav style={{ display: "grid", gap: 4, marginTop: 8 }}>
-          {TABS.map(({ id, label, icon: Icon }) => (
+          {tabs.map(({ id, label, icon: Icon }) => (
             <button key={id} className="side-link" aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}><Icon size={20} />{id === "cakes" && store.menu_mode === "album" ? "Cake album" : label}</button>
           ))}
         </nav>
@@ -133,6 +136,7 @@ function AdminShell({ identity }: { identity: string }) {
             <RenewBanner store={store} onRenew={() => go("billing")} />
             {tab === "home" && <DashboardTab {...props} />}
             {tab === "cakes" && (store.menu_mode === "album" ? <AlbumTab {...props} /> : <CakesTab {...props} />)}
+            {tab === "regular" && <RegularTab {...props} />}
             {tab === "categories" && <CategoriesTab {...props} />}
             {tab === "shop" && <ShopTab {...props} />}
             {tab === "qr" && <QrTab {...props} />}
@@ -142,7 +146,7 @@ function AdminShell({ identity }: { identity: string }) {
       </div>
 
       <nav className="bottom-nav" aria-label="Admin sections">
-        {TABS.map(({ id, short, icon: Icon }) => (
+        {tabs.map(({ id, short, icon: Icon }) => (
           <button key={id} aria-current={tab === id ? "page" : undefined} onClick={() => go(id)}>
             <Icon size={22} /><span>{id === "cakes" && store.menu_mode === "album" ? "Album" : short}</span>
           </button>

@@ -307,6 +307,24 @@ begin
   assert (public.get_public_menu('test-b') -> 'store' ->> 'protect_photos')::boolean, 'protect_photos on by default';
 end $$;
 
+-- regular cakes: sizes validated and on the public menu
+insert into public.cakes (store_id, name, flavour, price_per_kg, is_regular, sizes)
+values ('10000000-0000-0000-0000-00000000000b', 'Regular Truffle', 'Chocolate', 0, true,
+        '[{"label":"500 g","grams":500,"price":250},{"label":"1 kg","grams":1000,"price":480}]');
+do $$
+begin
+  assert exists (select 1 from jsonb_array_elements(public.get_public_menu('test-b') -> 'cakes') c
+                 where (c ->> 'is_regular')::boolean and jsonb_array_length(c -> 'sizes') = 2), 'regular cake with sizes on menu';
+  begin
+    insert into public.cakes (store_id, name, price_per_kg, is_regular, sizes) values ('10000000-0000-0000-0000-00000000000b', 'Bad', 0, true, '[{"label":"1 kg","price":"free"}]');
+    assert false, 'non-numeric price rejected';
+  exception when check_violation then null; end;
+  begin
+    insert into public.cakes (store_id, name, price_per_kg, is_regular) values ('10000000-0000-0000-0000-00000000000b', 'No sizes', 0, true);
+    assert false, 'regular cake needs sizes';
+  exception when check_violation then null; end;
+end $$;
+
 -- one-time plan payment: applied exactly once, owners/anon cannot call it
 insert into public.payments (store_id, razorpay_payment_id, razorpay_order_id, amount_paise, status, plan)
 values ('10000000-0000-0000-0000-00000000000b', 'pay_TEST1', 'order_TEST1', 49900, 'captured', 'basic_monthly');

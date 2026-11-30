@@ -11,6 +11,7 @@ import CakeSheet from "./CakeSheet";
 import SpecialOrder from "./SpecialOrder";
 import BasketSheet from "./BasketSheet";
 import AlbumBrowser from "./AlbumBrowser";
+import { RegularList, RegularSheet } from "./RegularCakes";
 import { childrenOf, pathLabel, subtreeIds } from "../../lib/tree";
 import { basketTotal, loadBasket, saveBasket, type BasketItem } from "../../lib/basket";
 import { waLink } from "../../lib/whatsapp";
@@ -150,7 +151,10 @@ function Header({ store }: { store: PublicStore }) {
 }
 
 function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: true }>; initialCakeId?: string }) {
-  const { store, categories, cakes } = menu;
+  const { store, categories } = menu;
+  const allCakes = menu.cakes;
+  const cakes = useMemo(() => allCakes.filter((c) => !c.is_regular), [allCakes]);
+  const regularCakes = useMemo(() => allCakes.filter((c) => c.is_regular && (c.sizes?.length ?? 0) > 0), [allCakes]);
   const [basket, setBasket] = useState<BasketItem[]>(() => loadBasket(store.slug));
   const [basketOpen, setBasketOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -160,7 +164,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   const [cat, setCat] = useState<string>("all");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("featured");
-  const [open, setOpen] = useState<PublicCake | null>(() => (initialCakeId ? cakes.find((c) => c.id === initialCakeId) ?? null : null));
+  const [open, setOpen] = useState<PublicCake | null>(() => (initialCakeId ? allCakes.find((c) => c.id === initialCakeId) ?? null : null));
   const album = store.menu_mode === "album";
   usePhotoProtection(store.protect_photos !== false, watermarkFor(store) ?? store.name);
   const titleOf = (c: PublicCake) => (album ? albumTitle(c, pathLabel(categories, c.category_id) || "Cake") : c.name);
@@ -187,7 +191,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
   const filtered = q || cat !== "all";
   const favourites = useMemo(() => cakes.filter((c) => c.badge || c.is_featured).slice(0, 10), [cakes]);
   const showFavs = !album && !filtered && favourites.length >= 2;
-  const special = !album && cat === "special";
+  const special = !album && (cat === "special" || cat === "regular");
   const total = basketTotal(basket);
   const hello = store.whatsapp ? waLink(store.whatsapp, `Hi ${store.name}${store.branch ? ` (${store.branch})` : ""}, I have a cake inquiry.`) : null;
   const reset = () => { setQ(""); setCat("all"); };
@@ -201,6 +205,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
         <div className="chips">
           <button className="chip" aria-pressed={cat === "all"} onClick={() => setCat("all")}>All cakes</button>
           {hasBest && <button className="chip" aria-pressed={cat === "best"} onClick={() => setCat("best")}>⭐ Best sellers</button>}
+          {regularCakes.length > 0 && <button className="chip regular" aria-pressed={cat === "regular"} onClick={() => setCat("regular")}>🎂 Regular cakes</button>}
           <button className="chip special" aria-pressed={cat === "special"} onClick={() => setCat("special")}>✨ Special order</button>
           {usedCats.map((c) => (
             <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</button>
@@ -210,8 +215,9 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
 
       <main className="container">
         {!album && cat === "special" && <div style={{ marginTop: 16 }}><SpecialOrder store={store} /></div>}
+        {!album && cat === "regular" && <RegularList cakes={regularCakes} onOpen={setOpen} />}
 
-        {!album && cat !== "special" && (
+        {!album && cat !== "special" && cat !== "regular" && (
           <div className="filters">
             <label className="input-icon">
               <span className="sr-only">Search cakes</span>
@@ -258,7 +264,7 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
               action={filtered ? <button className="btn" onClick={reset}>Clear filters</button> : undefined} />
           )
         ) : album ? (
-          <AlbumBrowser store={store} folders={categories} cakes={list} onOpen={setOpen} titleOf={titleOf} />
+          <AlbumBrowser store={store} folders={categories} cakes={list} regular={regularCakes} onOpen={setOpen} titleOf={titleOf} />
         ) : (
           <ul className="cake-grid">
             {list.map((c, i) => (
@@ -287,7 +293,8 @@ function Menu({ menu, initialCakeId }: { menu: Extract<PublicMenu, { available: 
       </div>
       {notice && <div className="toast-wrap" role="status" style={{ bottom: 96 }}><div className="toast">{notice}</div></div>}
 
-      {open && <CakeSheet store={store} cake={open} album={album} title={titleOf(open)} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
+      {open && open.is_regular && <RegularSheet store={store} cake={open} onClose={() => setOpen(null)} />}
+      {open && !open.is_regular && <CakeSheet store={store} cake={open} album={album} title={titleOf(open)} onClose={() => setOpen(null)} onAdd={(item) => { addToBasket(item); setOpen(null); }} />}
       {basketOpen && <BasketSheet store={store} album={album} items={basket} onChange={setBasket} onClose={() => setBasketOpen(false)} onSent={() => { setBasket([]); setBasketOpen(false); setNotice("Inquiry opened in WhatsApp — list cleared"); }} />}
     </>
   );
