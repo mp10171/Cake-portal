@@ -919,3 +919,10 @@ body::before {
 .offer svg { color: #fff; animation: twinkle 2.4s ease-in-out infinite; }
 @keyframes offerflow { to { background-position: 100% 0; } }
 @keyframes twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.25) rotate(18deg); } }
+
+/* Cakes › "All cakes" box: full row on phones (2 columns), one of 3 on wide screens */
+.folder-grid.home-boxes > li.all-box { grid-column: 1 / -1; }
+.folder-grid.home-boxes:has(> li.all-box) { grid-auto-rows: auto; }
+.folder-grid.home-boxes > li.all-box .folder-cover { aspect-ratio: 16 / 7; }
+.folder-grid.home-boxes > li.all-box .folder-name { min-height: 0; }
+@media (min-width: 680px) { .folder-grid.home-boxes:has(> li.all-box) { grid-auto-rows: 1fr; } .folder-grid.home-boxes > li.all-box { grid-column: auto; } .folder-grid.home-boxes > li.all-box .folder-cover { aspect-ratio: 4 / 3; } .folder-grid.home-boxes > li.all-box .folder-name { min-height: 2.4em; } }

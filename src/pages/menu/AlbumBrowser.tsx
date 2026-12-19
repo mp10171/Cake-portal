@@ -4,7 +4,8 @@ import SpecialOrder from "./SpecialOrder";
 import PickButton from "./PickButton";
 import { RegularList } from "./RegularCakes";
 import { mediaUrl } from "../../config";
-import { formatKg } from "../../lib/format";
+import { formatINR, formatKg } from "../../lib/format";
+import { priceRange } from "../../lib/regular";
 import { byName, childrenOf, inSection, pathOf, subtreeIds, type FolderLike } from "../../lib/tree";
 import type { PublicCake, PublicStore } from "../../lib/types";
 import CakeBadge from "../../components/CakeBadge";
@@ -15,6 +16,7 @@ export const SPECIAL = "__special";
 export const REGULAR = "__regular";
 export const CUSTOM = "__custom";
 export const CAKES = "__cakes";
+export const ALL = "__all";
 
 /**
  * Folder-style cake album for customers: Welcome → type of cake → sub-type → photos.
@@ -62,16 +64,20 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
   const best = cakePhotos.filter((c) => c.badge === "bestseller");
   const firstPhoto = (list: PublicCake[]) => { const ph = list.find((c) => c.photos[0])?.photos[0]; return mediaUrl(ph?.thumb ?? ph?.path); };
 
-  const virtual = folder === null || folder === CAKES || folder === CUSTOM || folder === BEST || folder === SPECIAL || folder === REGULAR;
+  // Every cake photo in one place: regular cakes first, then all customize designs (every folder)
+  const allCakes = [...regular, ...cakePhotos];
+
+  const virtual = folder === null || folder === CAKES || folder === CUSTOM || folder === BEST || folder === SPECIAL || folder === REGULAR || folder === ALL;
   const path = virtual ? [] : pathOf(folders, folder);
-  const inCakes = folder === CAKES || folder === CUSTOM || folder === BEST || folder === SPECIAL || folder === REGULAR || (!!path.length && path[0].kind !== "section");
+  const inCakes = folder === CAKES || folder === CUSTOM || folder === BEST || folder === SPECIAL || folder === REGULAR || folder === ALL || (!!path.length && path[0].kind !== "section");
   const inCustom = folder === CUSTOM || folder === BEST || (!!path.length && path[0].kind !== "section");
   const subfolders = folder === CUSTOM ? cakeRoots.filter((f) => countOf(f.id) > 0)
     : virtual ? [] : childrenOf(folders, folder).filter((f) => countOf(f.id) > 0);
-  const photos = folder === BEST ? best
+  const photos = folder === ALL ? allCakes
+    : folder === BEST ? best
     : folder === CUSTOM ? cakePhotos.filter((c) => !c.category_id)
     : virtual ? [] : cakes.filter((c) => c.category_id === folder);
-  const here = folder === BEST ? "⭐ Best sellers" : path.at(-1)?.name;
+  const here = folder === ALL ? "All cakes" : folder === BEST ? "⭐ Best sellers" : path.at(-1)?.name;
   const section = !virtual && path[0]?.kind === "section";
 
   const Sep = () => <ChevronRight size={16} className="muted" />;
@@ -97,6 +103,7 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
           {inCustom && crumb("🎨 Customize cakes", CUSTOM, folder === CUSTOM)}
           {folder === BEST && crumb("⭐ Best sellers", BEST, true)}
           {folder === REGULAR && crumb("Regular cakes", REGULAR, true)}
+          {folder === ALL && crumb("🖼️ All cakes", ALL, true)}
           {folder === SPECIAL && crumb("✨ Own cake order", SPECIAL, true)}
           {path.map((c, i) => crumb(c.name, c.id, i === path.length - 1))}
         </nav>
@@ -105,7 +112,7 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
       {/* Home: Cakes + sections A→Z */}
       {folder === null && (
         <ul className="folder-grid home-boxes">
-          <li><FolderTile emoji="🎂" name="Cakes" countText="3 choices" cover={store.cakes_cover_path ? mediaUrl(store.cakes_cover_path) : firstPhoto([...regular, ...best, ...cakePhotos])} variant="cakes" onClick={() => open(CAKES)} /></li>
+          <li><FolderTile emoji="🎂" name="Cakes" countText={allCakes.length ? `${allCakes.length} cake${allCakes.length === 1 ? "" : "s"}` : "4 choices"} cover={store.cakes_cover_path ? mediaUrl(store.cakes_cover_path) : firstPhoto([...regular, ...best, ...cakePhotos])} variant="cakes" onClick={() => open(CAKES)} /></li>
           {sections.map((f) => {
             const n = countOf(f.id);
             return <li key={f.id}><FolderTile emoji={sectionEmoji(f.name)} name={f.name} countText={n ? `${n} item${n === 1 ? "" : "s"}` : "Coming soon"} cover={stats.get(f.id)?.cover} sub={childrenOf(folders, f.id).length > 0} onClick={() => open(f.id)} /></li>;
@@ -117,6 +124,7 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
       {folder === CAKES && (
         <>
           <ul className="folder-grid home-boxes">
+            <li className="all-box"><FolderTile emoji="🖼️" name="All cakes" countText={allCakes.length ? `${allCakes.length} photo${allCakes.length === 1 ? "" : "s"} · see everything` : "Coming soon"} cover={firstPhoto(best.length ? best : allCakes)} variant="cakes" onClick={() => open(ALL)} /></li>
             <li><FolderTile emoji="🍰" name="Regular cakes" countText={regular.length ? `${regular.length} cake${regular.length === 1 ? "" : "s"} · sizes & prices` : "Coming soon"} cover={firstPhoto(regular)} variant="regular" onClick={() => open(REGULAR)} /></li>
             <li><FolderTile emoji="🎨" name="Customize cakes" countText={`${cakePhotos.length} design${cakePhotos.length === 1 ? "" : "s"}`} sub cover={firstPhoto(best.length ? best : cakePhotos)} variant="custom" onClick={() => open(CUSTOM)} /></li>
           </ul>
@@ -166,6 +174,9 @@ export default function AlbumBrowser({ store, folders, cakes, regular, onOpen, t
           ? <EmptyState icon={<Gift size={30} />} title={`${here} coming soon`} text="Ask us on WhatsApp — we'll share what's available today." />
           : <EmptyState icon={<CakeSlice size={30} />} title="No photos here yet" text="Try another type of cake, or use “Own cake order”." />
       )}
+      {folder === ALL && allCakes.length === 0 && (
+        <EmptyState icon={<CakeSlice size={30} />} title="Cake photos coming soon" text="Use “Own cake order” to tell us your idea." />
+      )}
       {folder === CUSTOM && subfolders.length === 0 && photos.length === 0 && best.length === 0 && (
         <p className="muted small center" style={{ marginTop: 12 }}>More cake photos are coming soon. Use “Own cake order” to tell us your idea.</p>
       )}
@@ -198,13 +209,15 @@ function FolderTile({ name, countText, cover, sub, variant, emoji, onClick }: { 
 export function AlbumTile({ cake, title, onOpen, eager, item }: { cake: PublicCake; title: string; onOpen: () => void; eager: boolean; item?: boolean }) {
   const photo = cake.photos[0];
   const src = mediaUrl(photo?.thumb ?? photo?.path);
+  const from = cake.is_regular && cake.sizes?.length ? priceRange(cake.sizes).min : null;
+  const tag = from !== null ? `From ${formatINR(from)}` : item ? null : `Min ${formatKg(cake.min_weight_kg)} kg`;
   return (
-    <button className="album-tile" onClick={onOpen} aria-label={item ? title : `${title}, minimum ${formatKg(cake.min_weight_kg)} kg`}>
+    <button className="album-tile" onClick={onOpen} aria-label={tag ? `${title}, ${tag}` : title}>
       {src ? <img src={src} alt="" width={480} height={480} loading={eager ? "eager" : "lazy"} decoding="async" /> : <div className="ph-fallback"><CakeSlice size={36} /></div>}
       {cake.badge && <span className="album-badge"><CakeBadge badge={cake.badge} /></span>}
       <span className="album-meta">
         {cake.code && <span className="album-code">{cake.code}</span>}
-        {!item && <span className="album-min">Min {formatKg(cake.min_weight_kg)} kg</span>}
+        {tag && <span className="album-min">{tag}</span>}
       </span>
     </button>
   );
